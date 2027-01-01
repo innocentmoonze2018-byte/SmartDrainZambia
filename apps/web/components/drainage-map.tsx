@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from "maplibre-gl";
+import type { GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature, Marker as MapLibreMarker } from "maplibre-gl";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { LUSAKA_BOUNDS, LUSAKA_CENTER } from "@/lib/constants";
 import type { PublicIncident } from "@/lib/types";
@@ -27,6 +27,7 @@ type DrainageMapProps = {
   interactive?: boolean;
   showLegend?: boolean;
   fitToData?: boolean;
+  showLocationMarker?: boolean;
 };
 
 const statusColors: Record<string, string> = {
@@ -53,6 +54,7 @@ export function DrainageMap({
   interactive = true,
   showLegend = true,
   fitToData = false,
+  showLocationMarker = true,
 }: DrainageMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -66,6 +68,7 @@ export function DrainageMap({
   useEffect(() => {
     let cancelled = false;
     let map: MapLibreMap | null = null;
+    let locationMarker: MapLibreMarker | null = null;
 
     async function initialiseMap() {
       if (!containerRef.current) return;
@@ -100,6 +103,25 @@ export function DrainageMap({
         if (interactive) {
           map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
           map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+        }
+        if (showLocationMarker) {
+          const locationMarkerElement = document.createElement("div");
+          locationMarkerElement.textContent = "Lusaka, Zambia";
+          locationMarkerElement.setAttribute("aria-label", "Lusaka, Zambia");
+          locationMarkerElement.style.cssText = [
+            "background:#142C3B",
+            "border:1px solid #48C6CE",
+            "border-radius:4px",
+            "box-shadow:0 2px 8px rgba(20,44,59,.2)",
+            "color:#FFFFFF",
+            "font:700 11px Inter,system-ui,sans-serif",
+            "padding:6px 9px",
+            "pointer-events:none",
+            "white-space:nowrap",
+          ].join(";");
+          locationMarker = new maplibregl.Marker({ element: locationMarkerElement, anchor: "center" })
+            .setLngLat(LUSAKA_CENTER)
+            .addTo(map);
         }
         map.on("load", () => {
           const currentMap = map;
@@ -203,6 +225,7 @@ export function DrainageMap({
     void initialiseMap();
     return () => {
       cancelled = true;
+      locationMarker?.remove();
       map?.remove();
       mapRef.current = null;
     };
@@ -225,7 +248,7 @@ export function DrainageMap({
 
   return (
     <div className={cn("relative overflow-hidden bg-off-white", className)}>
-      <div ref={containerRef} className="absolute inset-0" aria-label="Interactive drainage map" role="application" />
+      <div ref={containerRef} className="absolute inset-0" aria-label="Interactive drainage map of Lusaka, Zambia" role="application" />
       {!ready && !error ? <div className="absolute inset-0 flex items-center justify-center bg-off-white text-sm text-slate">Loading map…</div> : null}
       {error ? <div className="absolute inset-0 flex items-center justify-center bg-off-white px-6 text-center text-sm text-slate">The map could not be loaded. You can still enter coordinates manually.</div> : null}
       {showLegend ? (
