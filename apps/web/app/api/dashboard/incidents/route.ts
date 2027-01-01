@@ -53,12 +53,40 @@ export async function GET() {
     let inspectors: Array<{ id: string; full_name: string }> = [];
     if (["system_administrator", "organisation_administrator", "engineering_reviewer"].includes(context.role ?? "")) {
       const admin = createSupabaseAdminClient();
-      const [organisationResult, inspectorResult] = await Promise.all([
-        admin.from("organisations").select("id, name").order("name"),
-        admin.from("profiles").select("id, full_name").eq("role", "field_inspector").order("full_name"),
-      ]);
+      const isSystem = context.role === "system_administrator";
+      let organisationIds: string[] = [];
+      if (!isSystem) {
+        const { data: memberships, error: membershipError } = await admin
+          .from("organisation_members")
+          .select("organisation_id")
+          .eq("user_id", context.user.id);
+        if (membershipError) throw membershipError;
+        organisationIds = (memberships ?? []).map((member) => member.organisation_id);
+        if (organisationIds.length === 0) return NextResponse.json({ incidents, organisations: [], inspectors: [] });
+      }
+
+      const organisationQuery = admin.from("organisations").select("id, name").order("name");
+      const organisationResult = isSystem ? await organisationQuery : await organisationQuery.in("id", organisationIds);
+      if (organisationResult.error) throw organisationResult.error;
       organisations = organisationResult.data ?? [];
-      inspectors = inspectorResult.data ?? [];
+
+      let inspectorIds: string[] = [];
+      if (!isSystem) {
+        const { data: inspectorMemberships, error: inspectorMembershipError } = await admin
+          .from("organisation_members")
+          .select("user_id")
+          .in("organisation_id", organisationIds)
+          .eq("role", "field_inspector");
+        if (inspectorMembershipError) throw inspectorMembershipError;
+        inspectorIds = (inspectorMemberships ?? []).map((member) => member.user_id);
+      }
+
+      if (isSystem || inspectorIds.length > 0) {
+        const inspectorQuery = admin.from("profiles").select("id, full_name").order("full_name");
+        const inspectorResult = isSystem ? await inspectorQuery.eq("role", "field_inspector") : await inspectorQuery.in("id", inspectorIds);
+        if (inspectorResult.error) throw inspectorResult.error;
+        inspectors = inspectorResult.data ?? [];
+      }
     }
     return NextResponse.json({ incidents, organisations, inspectors });
   } catch (error) {
