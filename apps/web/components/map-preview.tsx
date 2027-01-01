@@ -29,9 +29,9 @@ export function MapPreview() {
   }, [reloadKey]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-light-grey bg-white shadow-[0_16px_50px_rgba(20,44,59,.08)]">
+    <div className="map-preview overflow-hidden rounded-xl border border-light-grey bg-white shadow-[0_16px_50px_rgba(20,44,59,.08)]">
       <div className="grid lg:grid-cols-[1fr_320px]">
-        <div className="relative min-h-[390px] lg:min-h-[460px]">
+        <div className="map-preview__map relative min-h-[390px] lg:min-h-[460px]">
           <DrainageMap incidents={incidents} fitToData showLegend={false} className="absolute inset-0" />
           <div className="glass-overlay pointer-events-none absolute left-4 top-4 max-w-[calc(100%-2rem)] rounded-lg px-3 py-2 text-[11px] font-bold leading-4 text-navy shadow-sm">Lusaka, Zambia · approved public layer</div>
         </div>

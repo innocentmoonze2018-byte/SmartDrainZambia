@@ -83,7 +83,7 @@ export function DashboardShell({ children, email, role, memberships = [] }: { ch
   return (
     <div className="min-h-screen bg-off-white">
       <a href="#dashboard-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-navy focus:shadow-lg">Skip to dashboard content</a>
-      <aside className={cn("glass-panel-dark fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col text-white transition-transform lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")} aria-label="Dashboard sidebar">
+      <aside className={cn("dashboard-sidebar glass-panel-dark fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col text-white transition-transform lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")} aria-label="Dashboard sidebar">
         <div className="flex h-[74px] min-w-0 items-center gap-3 border-b border-white/10 px-5">
           <LogoMark className="h-9 w-9 shrink-0" />
           <div className="min-w-0">

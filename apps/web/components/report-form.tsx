@@ -210,7 +210,7 @@ export function ReportForm() {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-4xl">
+    <form onSubmit={submit} className="report-workspace mx-auto max-w-4xl">
       <ol className="mb-8 grid gap-3 sm:grid-cols-3" aria-label="Report progress">
         {progressSteps.map((item, index) => (
           <li key={item.number} aria-current={step === item.number ? "step" : undefined} className={`flex min-w-0 items-center gap-3 border-t-2 pt-3 ${step >= item.number ? "border-teal" : "border-light-grey"}`}>

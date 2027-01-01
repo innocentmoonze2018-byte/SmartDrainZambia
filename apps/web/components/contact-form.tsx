@@ -16,7 +16,7 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={submit} className="glass-panel rounded-xl p-6 shadow-sm sm:p-8">
+    <form onSubmit={submit} className="contact-card glass-panel rounded-xl p-6 shadow-sm sm:p-8">
       <div className="flex min-w-0 items-start gap-3"><Mail className="mt-0.5 h-5 w-5 shrink-0 text-teal" /><h2 className="min-w-0 break-words font-display text-xl font-extrabold leading-7 text-navy">Start a conversation</h2></div>
       <p className="mt-3 text-sm leading-6 text-slate">This form opens your email application. It does not transmit or store a message through SmartDrain.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">

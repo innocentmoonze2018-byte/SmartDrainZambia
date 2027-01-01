@@ -77,9 +77,13 @@ export function MapExplorer({ endpoint = "/api/public/map", privateView = false 
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-light-grey bg-white shadow-[0_16px_50px_rgba(20,44,59,.08)]">
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="relative min-h-[460px] lg:min-h-[680px]">
+    <div className="map-explorer">
+      <div className="map-explorer__topbar">
+        <div><div className="section-kicker">{privateView ? "Authorised geospatial workspace" : "Live public layer / Lusaka pilot"}</div><h2 className="font-display font-bold">{privateView ? "Operations atlas" : "The drainage network, in context"}</h2></div>
+        <div className="map-explorer__source"><span>{privateView ? "Role-scoped Supabase records" : "Administrator-approved records"}</span><span>Source & verification attached</span></div>
+      </div>
+      <div className="map-explorer__grid grid lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="map-explorer__map relative min-h-[460px] lg:min-h-[680px]">
           <DrainageMap
             incidents={showIncidents ? filtered : []}
             assets={visibleAssets}
@@ -105,7 +109,7 @@ export function MapExplorer({ endpoint = "/api/public/map", privateView = false 
           </div>
         </div>
 
-        <aside className="flex min-w-0 flex-col border-t border-light-grey lg:max-h-[680px] lg:border-l lg:border-t-0" aria-label="Map records">
+        <aside className="map-explorer__sidebar flex min-w-0 flex-col border-t border-light-grey lg:max-h-[680px] lg:border-l lg:border-t-0" aria-label="Map records">
           <div className="border-b border-light-grey p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-teal">
@@ -200,11 +204,17 @@ export function MapExplorer({ endpoint = "/api/public/map", privateView = false 
               </div>
             )}
           </div>
-          <div className="border-t border-light-grey p-4 text-[10px] leading-4 text-slate">
+          <div className="map-explorer__footer">
             Base map: Google Maps when configured; otherwise OpenStreetMap with MapLibre.<br />
             {privateView ? "Workspace records are role-restricted." : "Only administrator-approved public fields are shown."}
           </div>
         </aside>
+      </div>
+      <div className="map-legend-strip" aria-label="Map legend">
+        <span><i style={{ backgroundColor: "#F39B35" }} />Reported / awaiting review</span>
+        <span><i style={{ backgroundColor: "#087E8B" }} />Verified incident</span>
+        <span><i style={{ backgroundColor: "#48C6CE" }} />Inspected / in progress</span>
+        <span><i style={{ backgroundColor: "#142C3B" }} />Drainage asset</span>
       </div>
     </div>
   );

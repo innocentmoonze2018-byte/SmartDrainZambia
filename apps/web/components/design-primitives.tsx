@@ -76,7 +76,7 @@ export function MetricCard({
   tone?: keyof typeof metricTones;
 }) {
   return (
-    <div className="surface-card rounded-xl p-5">
+    <div className="metric-card surface-card rounded-xl p-5">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <span className="min-w-0 text-xs font-semibold leading-5 text-slate">{label}</span>
         <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", metricTones[tone])}>
