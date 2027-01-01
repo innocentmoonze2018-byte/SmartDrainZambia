@@ -1,0 +1,18 @@
+{
+  "name": "smartdrain-zambia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SmartDrain Zambia — drainage intelligence for safer, more resilient communities.",
+  "scripts": {
+    "dev": "npm --prefix apps/web run dev",
+    "build": "npm --prefix apps/web run build",
+    "start": "npm --prefix apps/web run start",
+    "typecheck": "npm --prefix apps/web run typecheck && npm --prefix apps/mobile run typecheck",
+    "mobile": "npm --prefix apps/mobile start",
+    "db:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --linked > packages/database/types.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
