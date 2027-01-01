@@ -371,7 +371,14 @@ p { text-wrap: pretty; }
 @keyframes living-network-flow { to { stroke-dashoffset: -280; } }
 
 .network-study { position: relative; width: 100%; overflow: hidden; }
-.network-study svg { display: block; width: 100%; height: auto; }
+.network-study__image { position: absolute; inset: 0; opacity: .38; }
+.network-study__wash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(135deg, rgba(20, 44, 59, .28), rgba(20, 44, 59, .76));
+}
+.network-study svg { position: relative; z-index: 2; display: block; width: 100%; height: auto; }
 .network-study-grid path { fill: none; stroke: rgba(20, 44, 59, .07); stroke-width: 1; }
 .network-study-contours path { fill: none; stroke: rgba(8, 126, 139, .16); stroke-width: 1; }
 .network-study .living-network-line { stroke: var(--teal); }
@@ -381,6 +388,40 @@ p { text-wrap: pretty; }
 /* Immersive home hero. */
 .living-home { overflow: hidden; background: var(--off-white); }
 .living-hero { position: relative; overflow: hidden; background: var(--navy); color: white; }
+
+/* Supplied Lusaka flood photographs form a decorative, animated hero backdrop. */
+.flood-hero-background { position: absolute; inset: 0; overflow: hidden; background: var(--navy); pointer-events: none; }
+.flood-hero-background__slide { position: absolute; inset: -3%; opacity: 0; will-change: opacity, transform; }
+.flood-hero-background__slide--one { animation: flood-background-one 18s ease-in-out infinite, flood-background-drift 36s ease-in-out infinite; }
+.flood-hero-background__slide--two { animation: flood-background-two 18s ease-in-out infinite, flood-background-drift 36s ease-in-out infinite; }
+.flood-hero-background__image { object-fit: cover; object-position: center; }
+.flood-hero-background__overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(20, 44, 59, .94) 0%, rgba(20, 44, 59, .80) 43%, rgba(20, 44, 59, .48) 100%),
+    linear-gradient(0deg, rgba(20, 44, 59, .48), transparent 62%);
+}
+@keyframes flood-background-one {
+  0%, 40% { opacity: 1; }
+  50%, 90% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes flood-background-two {
+  0%, 40% { opacity: 0; }
+  50%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes flood-background-drift {
+  0%, 100% { transform: scale(1.02) translate3d(0, 0, 0); }
+  50% { transform: scale(1.09) translate3d(-1.2%, -1%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flood-hero-background__slide { animation: none; transform: none; }
+  .flood-hero-background__slide--one { opacity: 1; }
+  .flood-hero-background__slide--two { opacity: 0; }
+}
+
 .living-hero::after {
   position: absolute;
   right: -140px;
@@ -523,6 +564,7 @@ p { text-wrap: pretty; }
 }
 
 @media (max-width: 639px) {
+  .flood-hero-background__overlay { background: linear-gradient(180deg, rgba(20, 44, 59, .90), rgba(20, 44, 59, .76)); }
   .living-hero__grid { gap: 34px; padding-block: 46px 38px; }
   .living-hero h1 { margin-top: 20px; font-size: clamp(39px, 12vw, 54px); letter-spacing: -.06em; }
   .living-hero__support { margin-top: 20px; font-size: 15px; line-height: 1.7; }

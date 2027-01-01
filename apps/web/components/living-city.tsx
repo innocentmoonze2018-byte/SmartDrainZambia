@@ -108,6 +108,16 @@ export function LivingCityAtlas({ className = "" }: { className?: string }) {
 export function NetworkStudy({ className = "" }: { className?: string }) {
   return (
     <div className={cx("network-study", className)} aria-hidden="true">
+      <div className="network-study__image">
+        <Image
+          src="/hero-drainage.jpg"
+          alt=""
+          fill
+          sizes="(max-width: 1024px) 92vw, 46vw"
+          className="object-cover"
+        />
+      </div>
+      <div className="network-study__wash" />
       <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid meet" focusable="false">
         <g className="network-study-grid">
           <path d="M0 105H1200M0 210H1200M0 315H1200M150 0V420M300 0V420M450 0V420M600 0V420M750 0V420M900 0V420M1050 0V420" />
