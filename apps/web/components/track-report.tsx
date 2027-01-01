@@ -3,15 +3,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import { CheckCircle2, Clock3, Search } from "lucide-react";
 import { StatusBadge } from "./ui";
+import { validTrackingHistory, type TrackingHistoryItem } from "@/lib/tracking-response";
 
 type TrackedReport = { referenceNumber: string; status: string; description: string; category: string; latitude: number | null; longitude: number | null; createdAt: string };
-type HistoryItem = { previous_status: string | null; new_status: string; explanation: string | null; created_at: string };
 
 export function TrackReport() {
   const [referenceNumber, setReferenceNumber] = useState("");
   const [accessToken, setAccessToken] = useState("");
   const [report, setReport] = useState<TrackedReport | null>(null);
-  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [history, setHistory] = useState<TrackingHistoryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -21,10 +21,25 @@ export function TrackReport() {
     setError("");
     try {
       const response = await fetch("/api/reports/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ referenceNumber: reference, accessToken: token }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to track this report.");
-      setReport(data.report);
-      setHistory(data.history ?? []);
+      const data = await response.json().catch(() => null) as {
+        error?: string;
+        report?: TrackedReport | null;
+        history?: unknown;
+      } | null;
+      if (!response.ok) throw new Error(data?.error || "Unable to track this report.");
+      const tracked = data?.report;
+      const history = data?.history;
+      if (!tracked || typeof tracked.referenceNumber !== "string" || typeof tracked.status !== "string"
+        || typeof tracked.description !== "string" || typeof tracked.category !== "string" || typeof tracked.createdAt !== "string"
+        || !((tracked.latitude === null && tracked.longitude === null)
+          || (typeof tracked.latitude === "number" && typeof tracked.longitude === "number"
+            && Number.isFinite(tracked.latitude) && Number.isFinite(tracked.longitude)
+            && Math.abs(tracked.latitude) <= 90 && Math.abs(tracked.longitude) <= 180))
+        || !validTrackingHistory(history)) {
+        throw new Error("The tracking response was incomplete. No report details were assumed.");
+      }
+      setReport(tracked);
+      setHistory(history);
     } catch (trackingError) {
       setReport(null);
       setError(trackingError instanceof Error ? trackingError.message : "Unable to track this report.");

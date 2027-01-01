@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
+import type { ExpressionSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { LUSAKA_BOUNDS, LUSAKA_CENTER } from "@/lib/constants";
 import { isTileErrorEvent } from "@/lib/map-error-utils";
+import { geometryBounds, geometryCenter, locationSourceLabel, type OperationalLayerItem } from "@/lib/map-utils";
 import type { DrainageMapProps } from "./drainage-map";
 
 const statusColors: Record<string, string> = {
@@ -32,42 +34,51 @@ export function MapLibreInteractive({
   incidents = [],
   assets = [],
   boundaries = [],
+  layers = [],
   onSelect,
   onSelectIncident,
+  onSelectLayer,
   selectedIncidentId = null,
+  selectedLayerId = null,
   selectedLocation = null,
   interactive = true,
   fitToData = false,
   showLocationMarker = true,
+  locationContext = "public",
   onError,
 }: MapLibreInteractiveProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreModule | null>(null);
   const mapInstanceRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<MapLibreMarker[]>([]);
+  const incidentMarkersRef = useRef(new Map<string, MapLibreMarker>());
   const popupRef = useRef<MapLibrePopup | null>(null);
   const renderRef = useRef<(() => void) | null>(null);
   const selectRef = useRef(onSelect);
   const selectIncidentRef = useRef(onSelectIncident);
+  const selectLayerRef = useRef(onSelectLayer);
   const fitSignatureRef = useRef("");
   const focusedIncidentRef = useRef<string | null>(null);
-  const latestRef = useRef({ incidents, assets, boundaries, selectedIncidentId, selectedLocation, fitToData, showLocationMarker });
+  const focusedLayerRef = useRef<string | null>(null);
+  const latestRef = useRef({ incidents, assets, boundaries, layers, selectedIncidentId, selectedLayerId, selectedLocation, fitToData, showLocationMarker, locationContext });
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
   const [tileWarning, setTileWarning] = useState(false);
 
   useEffect(() => { selectRef.current = onSelect; }, [onSelect]);
   useEffect(() => { selectIncidentRef.current = onSelectIncident; }, [onSelectIncident]);
+  useEffect(() => { selectLayerRef.current = onSelectLayer; }, [onSelectLayer]);
   useEffect(() => {
-    latestRef.current = { incidents, assets, boundaries, selectedIncidentId, selectedLocation, fitToData, showLocationMarker };
+    latestRef.current = { incidents, assets, boundaries, layers, selectedIncidentId, selectedLayerId, selectedLocation, fitToData, showLocationMarker, locationContext };
     renderRef.current?.();
-  }, [incidents, assets, boundaries, selectedIncidentId, selectedLocation, fitToData, showLocationMarker]);
+  }, [incidents, assets, boundaries, layers, selectedIncidentId, selectedLayerId, selectedLocation, fitToData, showLocationMarker, locationContext]);
 
   useEffect(() => {
     let cancelled = false;
     let map: MapLibreMap | null = null;
     let loaded = false;
     let dataInitialised = false;
+    const markersByIncident = incidentMarkersRef.current;
 
     async function initialise() {
       if (!containerRef.current) return;
@@ -104,6 +115,14 @@ export function MapLibreInteractive({
         });
         mapInstanceRef.current = map;
         map.addControl(new maplibre.AttributionControl({ compact: true }), "bottom-right");
+        map.addControl(new maplibre.NavigationControl({ showCompass: true }), "top-right");
+        // Geolocation is explicitly user-initiated; it never becomes an incident
+        // location or changes the initial map centre automatically.
+        map.addControl(new maplibre.GeolocateControl({
+          positionOptions: { enableHighAccuracy: true },
+          trackUserLocation: false,
+          showUserLocation: true,
+        }), "top-right");
         const initialiseData = () => {
           if (cancelled || !map || dataInitialised) return;
           try {
@@ -181,6 +200,48 @@ export function MapLibreInteractive({
         source: "smartdrain-boundaries",
         paint: { "line-color": "#087E8B", "line-width": 2 },
       });
+
+      // Operational features use one normalized source. The explorer supplies
+      // this source only for records actually returned by the protected API.
+      target.addSource("smartdrain-operational", { type: "geojson", data: emptyFeatures });
+      const operationalColor: ExpressionSpecification = ["match", ["get", "layer"], "assets", "#142C3B", "boundaries", "#087E8B", "inspections", "#48C6CE", "maintenance", "#F39B35", "rainfall", "#526675", "#087E8B"];
+      target.addLayer({
+        id: "smartdrain-operational-fill",
+        type: "fill",
+        source: "smartdrain-operational",
+        filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "MultiPolygon"]],
+        paint: { "fill-color": operationalColor, "fill-opacity": 0.16, "fill-outline-color": "#087E8B" },
+      });
+      target.addLayer({
+        id: "smartdrain-operational-line",
+        type: "line",
+        source: "smartdrain-operational",
+        filter: ["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "MultiLineString"]],
+        paint: { "line-color": operationalColor, "line-width": 3 },
+      });
+      target.addLayer({
+        id: "smartdrain-operational-points",
+        type: "circle",
+        source: "smartdrain-operational",
+        filter: ["any", ["==", ["geometry-type"], "Point"], ["==", ["geometry-type"], "MultiPoint"]],
+        paint: { "circle-color": operationalColor, "circle-radius": 7, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 2 },
+      });
+      const selectOperationalFeature = (event: import("maplibre-gl").MapLayerMouseEvent) => {
+        const itemId = event.features?.[0]?.properties?.itemId;
+        const item = latestRef.current.layers.find((candidate) => candidate.id === String(itemId));
+        if (!item) return;
+        selectLayerRef.current?.(item);
+        popupRef.current?.remove();
+        popupRef.current = new maplibre.Popup({ offset: 18, maxWidth: "300px", closeOnClick: false })
+          .setLngLat(event.lngLat)
+          .setDOMContent(infoContent(operationalInfoRows(item)))
+          .addTo(target);
+      };
+      (["smartdrain-operational-fill", "smartdrain-operational-line", "smartdrain-operational-points"] as const).forEach((layerId) => {
+        target.on("click", layerId, selectOperationalFeature);
+        target.on("mouseenter", layerId, () => { target.getCanvas().style.cursor = "pointer"; });
+        target.on("mouseleave", layerId, () => { target.getCanvas().style.cursor = ""; });
+      });
       target.on("click", "smartdrain-assets-points", (event) => {
         const feature = event.features?.[0];
         if (!feature || !maplibre || !target) return;
@@ -206,6 +267,7 @@ export function MapLibreInteractive({
       const current = latestRef.current;
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
+      markersByIncident.clear();
       popupRef.current?.remove();
 
       current.incidents.forEach((incident) => {
@@ -218,17 +280,18 @@ export function MapLibreInteractive({
         element.addEventListener("click", () => selectIncidentRef.current?.(incident));
         const marker = new maplibre.Marker({ element })
           .setLngLat([incident.longitude, incident.latitude])
-          .setPopup(new maplibre.Popup({ offset: 18, maxWidth: "280px" }).setDOMContent(infoContent([
+          .setPopup(new maplibre.Popup({ offset: 18, maxWidth: "280px", closeOnClick: false }).setDOMContent(infoContent([
             ["Reference", incident.reference_number],
             ["Category", incident.category.replaceAll("-", " ")],
             ["Status", incident.status.replaceAll("_", " ")],
             ["Source", incident.source],
             ["Verification", incident.verification],
-            ["Location precision", incident.locationSource === "approximate" ? "Approximate public location" : "Exact reported location"],
+            ["Location precision", locationSourceLabel(incident.locationSource, current.locationContext)],
             ...(incident.description ? [["Observation", incident.description] as [string, string]] : []),
           ])))
           .addTo(target);
         markersRef.current.push(marker);
+        markersByIncident.set(incident.id, marker);
       });
 
       const assetFeatures: Feature<Geometry>[] = current.assets.flatMap((asset) => {
@@ -241,10 +304,23 @@ export function MapLibreInteractive({
       const boundaryFeatures: Feature<Geometry>[] = current.boundaries.map((geometry, index) => ({
         type: "Feature", properties: { id: index }, geometry,
       }));
+      const operationalFeatures: Feature<Geometry>[] = current.layers.map((item) => ({
+        type: "Feature",
+        properties: {
+          itemId: item.id,
+          layer: item.layer,
+          name: item.name,
+          status: item.status,
+          verification: item.verification,
+        },
+        geometry: item.geometry,
+      }));
       const assetSource = target.getSource("smartdrain-assets") as import("maplibre-gl").GeoJSONSource | undefined;
       const boundarySource = target.getSource("smartdrain-boundaries") as import("maplibre-gl").GeoJSONSource | undefined;
+      const operationalSource = target.getSource("smartdrain-operational") as import("maplibre-gl").GeoJSONSource | undefined;
       assetSource?.setData({ type: "FeatureCollection", features: assetFeatures });
       boundarySource?.setData({ type: "FeatureCollection", features: boundaryFeatures });
+      operationalSource?.setData({ type: "FeatureCollection", features: operationalFeatures });
 
       if (current.selectedLocation) {
         const element = document.createElement("button");
@@ -276,22 +352,65 @@ export function MapLibreInteractive({
           target.panTo([selectedIncident.longitude, selectedIncident.latitude], { duration: 0 });
         }
       }
+      if (focusedLayerRef.current !== current.selectedLayerId) {
+        focusedLayerRef.current = current.selectedLayerId;
+        const selectedLayer = current.layers.find((item) => item.id === current.selectedLayerId);
+        const center = geometryCenter(selectedLayer?.geometry);
+        if (center) target.panTo(center, { duration: 0 });
+      }
 
-      const signature = JSON.stringify({ incidents: current.incidents.map((incident) => incident.id), assets: current.assets.map((asset) => asset.id) });
+      // Selection updates also rerender the marker collection. Reopen the
+      // selected feature's popup after that render instead of leaving only the
+      // sidebar detail visible.
+      const popupIncident = current.incidents.find((incident) => incident.id === current.selectedIncidentId);
+      const popupMarker = popupIncident ? incidentMarkersRef.current.get(popupIncident.id) : null;
+      if (popupIncident && popupMarker) {
+        popupMarker.togglePopup();
+        popupRef.current = popupMarker.getPopup() ?? null;
+      } else {
+        const popupLayer = current.layers.find((item) => item.id === current.selectedLayerId);
+        const center = geometryCenter(popupLayer?.geometry);
+        if (popupLayer && center) {
+          popupRef.current = new maplibre.Popup({ offset: 18, maxWidth: "300px", closeOnClick: false })
+            .setLngLat(center)
+            .setDOMContent(infoContent(operationalInfoRows(popupLayer)))
+            .addTo(target);
+        }
+      }
+
+      const signature = JSON.stringify({
+        incidents: current.incidents.map((incident) => incident.id),
+        assets: current.assets.map((asset) => asset.id),
+        layers: current.layers.map((item) => item.id),
+      });
       if (current.fitToData && signature !== fitSignatureRef.current) {
         fitSignatureRef.current = signature;
-        const points: Array<[number, number]> = current.incidents
-          .filter((incident) => Number.isFinite(incident.latitude) && Number.isFinite(incident.longitude))
-          .map((incident) => [incident.longitude, incident.latitude]);
-        current.assets.forEach((asset) => {
-          if (typeof asset.latitude === "number" && typeof asset.longitude === "number") points.push([asset.longitude, asset.latitude]);
-          if (asset.geojson?.type === "Point") points.push([asset.geojson.coordinates[0], asset.geojson.coordinates[1]]);
+        const bounds = new maplibre.LngLatBounds();
+        let hasGeometry = false;
+        const extendGeometry = (geometry: Geometry | null | undefined) => {
+          const next = geometryBounds(geometry);
+          if (!next) return;
+          hasGeometry = true;
+          bounds.extend(next[0]);
+          bounds.extend(next[1]);
+        };
+        current.incidents.forEach((incident) => {
+          if (Number.isFinite(incident.latitude) && Number.isFinite(incident.longitude)) {
+            extendGeometry({ type: "Point", coordinates: [incident.longitude, incident.latitude] });
+          }
         });
-        if (points.length) {
-          const bounds = new maplibre.LngLatBounds();
-          points.forEach((point) => bounds.extend(point));
+        current.assets.forEach((asset) => {
+          if (typeof asset.latitude === "number" && typeof asset.longitude === "number") {
+            extendGeometry({ type: "Point", coordinates: [asset.longitude, asset.latitude] });
+          }
+          extendGeometry(asset.geojson);
+        });
+        current.boundaries.forEach(extendGeometry);
+        current.layers.forEach((item) => extendGeometry(item.geometry));
+        if (hasGeometry) {
           target.fitBounds(bounds, { padding: 60, maxZoom: 14, duration: 0 });
         } else {
+          // This is only the initial viewport when no real geometry exists.
           target.fitBounds([[LUSAKA_BOUNDS[0][0], LUSAKA_BOUNDS[0][1]], [LUSAKA_BOUNDS[1][0], LUSAKA_BOUNDS[1][1]]], { padding: 30, duration: 0 });
         }
       }
@@ -304,6 +423,7 @@ export function MapLibreInteractive({
       renderRef.current = null;
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
+      markersByIncident.clear();
       popupRef.current?.remove();
       mapInstanceRef.current = null;
       mapRef.current = null;
@@ -319,6 +439,25 @@ export function MapLibreInteractive({
     {tileWarning && ready && !error ? <div role="status" className="pointer-events-none absolute left-4 top-16 z-10 max-w-[calc(100%-2rem)] rounded-lg bg-white/95 px-3 py-2 text-xs font-semibold text-slate shadow-sm">Base tiles unavailable. Markers and manual coordinates still work.</div> : null}
     {error ? <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-off-white px-6 text-center text-sm text-slate"><span>The interactive map could not be loaded.</span><a href="https://www.openstreetmap.org/#map=11/-15.3875/28.2891" target="_blank" rel="noreferrer" className="font-bold text-teal underline">Open OpenStreetMap</a><span>You can still enter coordinates manually.</span></div> : null}
   </>;
+}
+
+function operationalInfoRows(item: OperationalLayerItem): Array<[string, string]> {
+  const rows: Array<[string, string]> = [["Record", item.name]];
+  if (item.referenceNumber) rows.push(["Reference", item.referenceNumber]);
+  if (item.categoryName) rows.push(["Category", item.categoryName]);
+  if (item.status) rows.push(["Status", item.status.replaceAll("_", " ")]);
+  if (item.verification) rows.push(["Verification", item.verification]);
+  if (item.quality) rows.push(["Data quality", item.quality]);
+  if (item.rainfallMm !== undefined) rows.push(["Rainfall", `${item.rainfallMm} mm`]);
+  if (item.source?.attribution) rows.push(["Source", item.source.attribution]);
+  if (item.observedAt) rows.push(["Observed", formatMapDate(item.observedAt)]);
+  if (item.dueDate) rows.push(["Due", formatMapDate(item.dueDate)]);
+  return rows;
+}
+
+function formatMapDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
 function infoContent(rows: Array<[string, string]>): HTMLElement {

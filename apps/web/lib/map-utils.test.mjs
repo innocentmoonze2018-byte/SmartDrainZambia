@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterMapRecords, isPubliclyApprovableReportStatus, validCoordinatePair, verificationFromReportStatus } from "./map-utils.ts";
+import { filterMapRecords, filterOperationalItems, geometryBounds, geometryCenter, geometryFromUnknown, isPubliclyApprovableReportStatus, locationSourceLabel, normalizeOperationalLayers, pointFromUnknownGeometry, validCoordinatePair, verificationFromReportStatus } from "./map-utils.ts";
 import { LUSAKA_BOUNDS, LUSAKA_CENTER } from "./constants.ts";
 
 test("verification labels distinguish observations from inspected records", () => {
@@ -41,4 +41,49 @@ test("Lusaka map references use east longitude and contain the centre", () => {
   assert.equal(LUSAKA_CENTER[1], -15.3875);
   assert.equal(LUSAKA_BOUNDS[0][0] <= LUSAKA_CENTER[0] && LUSAKA_CENTER[0] <= LUSAKA_BOUNDS[1][0], true);
   assert.equal(LUSAKA_BOUNDS[0][1] <= LUSAKA_CENTER[1] && LUSAKA_CENTER[1] <= LUSAKA_BOUNDS[1][1], true);
+});
+
+test("PostGIS JSON is normalized without creating a location", () => {
+  const point = { type: "Point", coordinates: [28.2891, -15.3875] };
+  assert.deepEqual(pointFromUnknownGeometry(JSON.stringify(point)), { latitude: -15.3875, longitude: 28.2891 });
+  assert.equal(pointFromUnknownGeometry(null), null);
+  assert.equal(geometryFromUnknown({ type: "Point" }), null);
+  assert.deepEqual(geometryBounds(point), [[28.2891, -15.3875], [28.2891, -15.3875]]);
+  assert.deepEqual(geometryCenter(point), [28.2891, -15.3875]);
+});
+
+test("operational records expose only supplied geometry and provenance", () => {
+  const result = normalizeOperationalLayers([
+    { id: "a1", layer: "assets", name: "Main inlet", geometry: { type: "Point", coordinates: [28.1, -15.2] }, verification: "verified", source: { name: "Council survey", attribution: "Lusaka City Council" } },
+    { id: "missing", layer: "rainfall", name: "No geometry", geometry: null },
+  ]);
+  assert.equal(result.total, 1);
+  assert.deepEqual(result.availableLayers, ["assets"]);
+  assert.equal(result.layers.assets[0].source.attribution, "Lusaka City Council");
+  assert.equal(result.layers.rainfall.length, 0);
+});
+
+test("verification filters apply to incidents and operational records", () => {
+  const incidents = [{ reference_number: "SD-1", category: "flooding", status: "submitted" }];
+  assert.equal(filterMapRecords(incidents, { query: "", category: "all", status: "all", verification: "reported" }).length, 1);
+  assert.equal(filterMapRecords(incidents, { query: "", category: "all", status: "all", verification: "verified" }).length, 0);
+  const assets = [{ name: "Inlet", category: "culvert", status: "verified", verification: "verified" }];
+  assert.equal(filterOperationalItems(assets, { query: "inlet", category: "all", status: "all", verification: "verified" }).length, 1);
+  assert.equal(filterOperationalItems([{ name: "Boundary" }], { query: "", category: "all", status: "verified" }).length, 0);
+  assert.equal(filterOperationalItems([{ name: "Boundary" }], { query: "", category: "all", status: "all", verification: "verified" }).length, 0);
+});
+
+test("location labels preserve GPS, manual, approximate and publication context", () => {
+  assert.equal(locationSourceLabel("gps", "operational"), "GPS-captured location");
+  assert.equal(locationSourceLabel("manual", "operational"), "Manually selected location");
+  assert.equal(locationSourceLabel("approximate", "public"), "Approximate public location");
+  assert.equal(locationSourceLabel("exact", "public"), "Exact published location");
+  assert.equal(locationSourceLabel("exact", "operational"), "Exact reported location");
+  assert.equal(locationSourceLabel(undefined), "Location precision not supplied");
+});
+
+test("post-inspection workflow states retain inspected verification context", () => {
+  assert.equal(verificationFromReportStatus("maintenance_recommended"), "inspected");
+  assert.equal(verificationFromReportStatus("action_in_progress"), "inspected");
+  assert.equal(verificationFromReportStatus("resolution_review"), "inspected");
 });

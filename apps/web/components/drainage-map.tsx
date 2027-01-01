@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Geometry } from "geojson";
 import type { PublicIncident } from "@/lib/types";
+import type { OperationalLayerItem } from "@/lib/map-utils";
 import { cn } from "./ui";
 import { GoogleMapsInteractive } from "./google-maps-interactive";
 
@@ -29,15 +30,21 @@ export type DrainageMapProps = {
   incidents?: PublicIncident[];
   assets?: MapAsset[];
   boundaries?: Geometry[];
+  /** Normalized real PostGIS features. Empty layers are never rendered. */
+  layers?: OperationalLayerItem[];
   onSelect?: (latitude: number, longitude: number) => void;
   onSelectIncident?: (incident: PublicIncident) => void;
+  onSelectLayer?: (item: OperationalLayerItem) => void;
   selectedIncidentId?: string | null;
+  selectedLayerId?: string | null;
   selectedLocation?: { latitude: number; longitude: number } | null;
   className?: string;
   interactive?: boolean;
   showLegend?: boolean;
   fitToData?: boolean;
   showLocationMarker?: boolean;
+  /** Public publication and private operational points have different provenance. */
+  locationContext?: "public" | "operational";
 };
 
 const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ?? "";

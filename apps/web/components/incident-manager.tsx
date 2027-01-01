@@ -5,6 +5,7 @@ import { CheckCircle2, Clock3, FileText, RefreshCw, Search } from "lucide-react"
 import { EmptyState, StatusBadge, cn } from "./ui";
 import { MetricCard, PageHeading, Panel } from "./design-primitives";
 import { formatStatus } from "@/lib/constants";
+import { isPubliclyApprovableReportStatus, locationSourceLabel } from "@/lib/map-utils";
 
 type Incident = {
   id: string;
@@ -19,6 +20,9 @@ type Incident = {
   responsible_organisation_id: string | null;
   public_map_approved?: boolean;
   public_map_location_source?: string;
+  can_review?: boolean;
+  can_assign?: boolean;
+  can_publish?: boolean;
 };
 type Option = { id: string; name?: string; full_name?: string };
 type ReasonAction = "reject" | "request_info";
@@ -41,23 +45,33 @@ export function IncidentManager() {
   const [inspectorId, setInspectorId] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [canAssign, setCanAssign] = useState(false);
-  const [canPublish, setCanPublish] = useState(false);
   const [acting, setActing] = useState(false);
+  const [notice, setNotice] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     setError("");
     try {
       const response = await fetch("/api/dashboard/incidents", { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to load incidents.");
-      setIncidents(data.incidents ?? []);
-      setOrganisations(data.organisations ?? []);
-      setInspectors(data.inspectors ?? []);
+      const data = await response.json().catch(() => null) as {
+        error?: string;
+        incidents?: Incident[];
+        organisations?: Option[];
+        inspectors?: Option[];
+        canAssign?: boolean;
+      } | null;
+      if (!response.ok) throw new Error(data?.error || "Unable to load incidents.");
+      if (!data || !Array.isArray(data.incidents) || !Array.isArray(data.organisations) || !Array.isArray(data.inspectors)) {
+        throw new Error("The incident response was incomplete. No records or permissions were assumed.");
+      }
+      setIncidents(data.incidents);
+      setOrganisations(data.organisations);
+      setInspectors(data.inspectors);
       setCanAssign(data.canAssign === true);
-      setCanPublish(data.canPublish === true);
+      return true;
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load incidents.");
+      return false;
     } finally {
       setLoading(false);
     }
@@ -93,12 +107,19 @@ export function IncidentManager() {
   async function action(id: string, name: string, extra: Record<string, string> = {}) {
     setActing(true);
     setError("");
+    setNotice("");
     try {
       const response = await fetch("/api/dashboard/incidents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action: name, ...extra }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "The action could not be completed.");
+      const data = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
+      if (!response.ok) throw new Error(data?.error || "The action could not be completed.");
+      if (!data || data.ok !== true) throw new Error("The server did not confirm the action. Refresh the incident queue before retrying; no success was assumed.");
       closeReview();
-      await load();
+      const refreshed = await load();
+      if (!refreshed) {
+        setError("The action was saved, but the incident queue could not be refreshed. Use Refresh to confirm the updated records before another action.");
+        return;
+      }
+      setNotice("Action saved. The database workflow was confirmed and the incident queue has been refreshed.");
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "The action could not be completed.");
     } finally {
@@ -132,12 +153,13 @@ export function IncidentManager() {
     if (selected && reasonAction && reason.trim().length >= 3) void action(selected.id, reasonAction, { reason });
   }
 
-  const refresh = <button type="button" onClick={() => void load()} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-light-grey bg-white px-4 py-2 text-sm font-bold text-navy hover:border-teal"><RefreshCw className="h-4 w-4" />Refresh</button>;
+  const refresh = <button type="button" onClick={() => { setNotice(""); void load(); }} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-light-grey bg-white px-4 py-2 text-sm font-bold text-navy hover:border-teal"><RefreshCw className="h-4 w-4" />Refresh</button>;
 
   return (
     <div className="min-w-0">
       <PageHeading eyebrow="Incident management" title="Review community observations." description="Search, filter and progress reports through the controlled workflow. Metrics use records visible to your role." actions={refresh} />
       {error ? <div role="alert" className="mt-5 rounded-lg border border-[#efc4bf] bg-[#fff0ee] p-4 text-sm text-[#8e332c]">{error}</div> : null}
+      {notice ? <div role="status" className="mt-5 rounded-lg border border-[#b9dfca] bg-[#e8f5ed] p-4 text-sm font-semibold text-[#237a4b]">{notice}</div> : null}
 
       {error && incidents.length === 0 ? <Panel className="mt-6"><EmptyState title="Incident records unavailable" description="Verified records could not be loaded. No substitute or demonstration statistics are shown." /></Panel> : <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{metrics.map((metric) => <MetricCard key={metric.label} {...metric} />)}</div>}
 
@@ -157,7 +179,7 @@ export function IncidentManager() {
             <p className="mt-5 break-words rounded-lg bg-off-white p-4 text-sm leading-6 text-slate">{selected.description}</p>
             <dl className="mt-4 grid gap-3 text-xs leading-5 text-slate sm:grid-cols-2">
               <div><dt className="font-bold text-navy">Coordinates</dt><dd className="mt-1 font-mono">{selected.latitude !== null && selected.longitude !== null ? `${selected.latitude}, ${selected.longitude}` : "Not available"}</dd></div>
-              <div><dt className="font-bold text-navy">Public map</dt><dd className="mt-1">{selected.public_map_approved ? `Approved (${selected.public_map_location_source === "approximate" ? "approximate location" : "exact location"})` : "Not published"}</dd></div>
+              <div><dt className="font-bold text-navy">Public map</dt><dd className="mt-1">{selected.public_map_approved ? `Approved (${locationSourceLabel(selected.public_map_location_source, "public")})` : "Not published"}</dd></div>
             </dl>
 
             {reasonAction ? (
@@ -178,11 +200,11 @@ export function IncidentManager() {
               </form>
             ) : (
               <div className="mt-6 flex flex-wrap gap-2 border-t border-light-grey pt-5">
-                {selected.status === "submitted" || selected.status === "more_information_required" ? <ActionButton label="Start review" onClick={() => void action(selected.id, "review")} disabled={acting} /> : null}
-                {selected.status === "under_review" ? <><ActionButton label="Verify report" onClick={() => void action(selected.id, "verify")} disabled={acting} /><ActionButton label="Request information" onClick={() => openReason(selected, "request_info")} secondary disabled={acting} /><ActionButton label="Reject" onClick={() => openReason(selected, "reject")} danger disabled={acting} /></> : null}
-                {selected.status === "verified" && canAssign ? <ActionButton label="Assign inspection" onClick={() => setAssignOpen(true)} disabled={acting} /> : null}
-                {!selected.public_map_approved && canPublish && ["verified", "inspection_assigned", "inspected", "maintenance_recommended", "action_in_progress", "resolution_review", "resolved"].includes(selected.status) ? <ActionButton label="Publish exact location" onClick={() => void action(selected.id, "publish")} disabled={acting} /> : null}
-                {selected.public_map_approved && canPublish ? <ActionButton label="Remove from public map" onClick={() => void action(selected.id, "unpublish")} secondary disabled={acting} /> : null}
+                {selected.can_review === true && (selected.status === "submitted" || selected.status === "more_information_required") ? <ActionButton label="Start review" onClick={() => void action(selected.id, "review")} disabled={acting} /> : null}
+                {selected.can_review === true && selected.status === "under_review" ? <><ActionButton label="Verify report" onClick={() => void action(selected.id, "verify")} disabled={acting} /><ActionButton label="Request information" onClick={() => openReason(selected, "request_info")} secondary disabled={acting} /><ActionButton label="Reject" onClick={() => openReason(selected, "reject")} danger disabled={acting} /></> : null}
+                {selected.status === "verified" && canAssign && selected.can_assign === true ? <ActionButton label="Assign inspection" onClick={() => setAssignOpen(true)} disabled={acting} /> : null}
+                {!selected.public_map_approved && selected.can_publish === true && isPubliclyApprovableReportStatus(selected.status) ? <ActionButton label="Publish exact location" onClick={() => void action(selected.id, "publish")} disabled={acting} /> : null}
+                {selected.public_map_approved && selected.can_publish === true ? <ActionButton label="Remove from public map" onClick={() => void action(selected.id, "unpublish")} secondary disabled={acting} /> : null}
                 {selected.status === "resolved" || selected.status === "rejected" || selected.status === "duplicate" ? <p className="text-xs leading-5 text-slate">This report is in a closed or inactive workflow state.</p> : null}
               </div>
             )}

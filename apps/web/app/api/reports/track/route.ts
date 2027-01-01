@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { firstRelation, pointFromUnknownGeometry } from "@/lib/map-utils";
+import { validTrackingHistory } from "@/lib/tracking-response";
 
 export const runtime = "nodejs";
 
@@ -16,7 +18,7 @@ function privateJson(body: unknown, status = 200) {
 
 export async function POST(request: NextRequest) {
   try {
-    const parsed = trackSchema.safeParse(await request.json());
+    const parsed = trackSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return privateJson({ error: "Enter a valid report reference and access key." }, 400);
     const { referenceNumber, accessToken } = parsed.data;
     if (!accessToken) return privateJson({ error: "The guest access key is required." }, 401);
@@ -38,23 +40,23 @@ export async function POST(request: NextRequest) {
       .eq("report_id", report.id)
       .order("created_at", { ascending: true });
     if (historyError) throw historyError;
+    if (!validTrackingHistory(history)) return privateJson({ error: "The tracking history could not be confirmed." }, 502);
 
-    const location = report.location as { coordinates?: [number, number] } | null;
-    const relation = report.incident_categories as unknown as { name?: string; slug?: string } | Array<{ name?: string; slug?: string }> | null;
-    const category = Array.isArray(relation) ? relation[0] : relation;
+    const point = pointFromUnknownGeometry(report.location);
+    const category = firstRelation<{ name?: string; slug?: string }>(report.incident_categories);
     return privateJson({
       report: {
         referenceNumber: report.reference_number,
         status: report.status,
         description: report.description,
         category: category?.name ?? "Drainage observation",
-        latitude: location?.coordinates?.[1] ?? null,
-        longitude: location?.coordinates?.[0] ?? null,
+        latitude: point?.latitude ?? null,
+        longitude: point?.longitude ?? null,
         createdAt: report.created_at,
       },
       // Deliberately no reporter identity, contact details, photo paths or
       // staff identity information in the guest tracking response.
-      history: history ?? [],
+      history,
     });
   } catch (error) {
     console.error("Report tracking failed:", error instanceof Error ? error.message : "unknown error");
