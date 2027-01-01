@@ -9,3 +9,5 @@ The canonical schema is in `supabase/migrations`.
 The seed intentionally contains no demonstration incidents, organisations, or drainage assets. Import administrative boundaries and assets only from documented sources with provenance, licence, collection date, verification status and confidence level.
 
 `transition_report_status` is a server-only RPC. It enforces the lifecycle in Postgres and writes status history and audit records. Browser roles cannot execute it directly.
+
+`types.ts` mirrors all 17 applied tables, including row, insert and update shapes, PostGIS geometry values, workflow statuses and the server-only transition RPC. It can be refreshed with `npm run db:types` when Supabase CLI project access is available.
