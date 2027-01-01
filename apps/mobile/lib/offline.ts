@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ensureSubmissionId } from "./submission";
+import { normalizeDraftIdentity } from "./draft-utils";
 
 export type ReportDraft = {
   /** Stable across retries and persisted offline queue entries. */
@@ -71,10 +72,12 @@ export async function getReportDraft(): Promise<(ReportDraft & { savedAt?: strin
   try {
     const value = await AsyncStorage.getItem(REPORT_DRAFT_KEY);
     if (!value) return null;
-    const draft = JSON.parse(value) as ReportDraft & { savedAt?: string };
-    const submissionId = ensureSubmissionId(draft.submissionId);
-    if (submissionId !== draft.submissionId) await saveReportDraft({ ...draft, submissionId });
-    return { ...draft, submissionId };
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const normalized = normalizeDraftIdentity(parsed, ensureSubmissionId);
+    const draft = normalized.draft as ReportDraft & { savedAt?: string };
+    if (normalized.changed) await saveReportDraft(draft);
+    return draft;
   } catch {
     return null;
   }

@@ -13,6 +13,9 @@ export class ReportSyncError extends Error {
 export async function submitReport(payload: ReportDraft): Promise<ReportConfirmation> {
   if (!apiUrl) throw new ReportSyncError("The mobile API URL is not configured.", 503);
   const submissionId = ensureSubmissionId(payload.submissionId);
+  if (!Array.isArray(payload.photos) || payload.photos.length > 5) {
+    throw new ReportSyncError("Upload no more than five photographs.", 400);
+  }
   const form = new FormData();
   form.append("submissionId", submissionId);
   form.append("category", payload.category);
@@ -27,7 +30,12 @@ export async function submitReport(payload: ReportDraft): Promise<ReportConfirma
   form.append("contactEmail", payload.contactEmail);
   form.append("contactPhone", payload.contactPhone);
   for (const [index, originalUri] of payload.photos.entries()) {
-    const uri = await prepareReportPhoto(originalUri);
+    let uri: string;
+    try {
+      uri = await prepareReportPhoto(originalUri);
+    } catch {
+      throw new ReportSyncError(`Could not prepare photograph ${index + 1}. Choose another image and try again.`, 422);
+    }
     form.append("photos", { uri, name: `report-photo-${index + 1}.jpg`, type: "image/jpeg" } as unknown as Blob);
   }
   const headers: Record<string, string> = {};

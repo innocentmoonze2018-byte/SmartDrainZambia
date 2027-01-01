@@ -10,6 +10,11 @@ const optionalAccuracy = z.preprocess(
   z.coerce.number().positive().max(100000).optional(),
 );
 
+const optionalContactEmail = z.preprocess(
+  (value) => value === null || value === undefined || (typeof value === "string" && value.trim() === "") ? undefined : value,
+  z.string().trim().max(320).email().optional().default(""),
+);
+
 export const reportSchema = z.object({
   category: z.string().trim().min(1).max(100),
   description: z.string().trim().min(10).max(5000),
@@ -18,7 +23,7 @@ export const reportSchema = z.object({
   locationSource: z.enum(["gps", "manual", "approximate"]).default("manual"),
   accuracy: optionalAccuracy,
   contactName: z.string().trim().max(200).optional().default(""),
-  contactEmail: z.string().trim().max(320).optional().default(""),
+  contactEmail: optionalContactEmail,
   contactPhone: z.string().trim().max(80).optional().default(""),
 });
 

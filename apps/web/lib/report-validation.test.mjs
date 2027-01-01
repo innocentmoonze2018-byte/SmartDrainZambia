@@ -37,3 +37,9 @@ test("image signatures must match the declared format", () => {
   assert.equal(hasValidImageSignature(jpeg, "image/png"), false);
   assert.equal(hasValidImageSignature(new Uint8Array([1, 2, 3]), "image/jpeg"), false);
 });
+
+test("contact email validation accepts blank and valid values but rejects malformed email", () => {
+  assert.equal(reportSchema.safeParse({ ...valid, contactEmail: "" }).success, true);
+  assert.equal(reportSchema.safeParse({ ...valid, contactEmail: "resident@example.com" }).success, true);
+  assert.equal(reportSchema.safeParse({ ...valid, contactEmail: "not-an-email" }).success, false);
+});
