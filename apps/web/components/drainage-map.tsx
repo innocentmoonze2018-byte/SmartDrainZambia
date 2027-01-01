@@ -193,7 +193,8 @@ export function DrainageMap({
           }
           setReady(true);
         });
-        map.on("error", () => { if (!cancelled) setError(true); });
+        // Raster tile failures are non-fatal: keep the map, controls and any
+        // loaded GeoJSON usable instead of replacing them with an error overlay.
       } catch {
         if (!cancelled) setError(true);
       }
