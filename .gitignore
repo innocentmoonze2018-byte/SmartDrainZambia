@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Next.js / Vercel
+.next/
+out/
+.vercel
+*.tsbuildinfo
+
+# Expo / React Native
+.expo/
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Testing / coverage
+coverage/
+.playwright/
+test-results/
+
+# Local environment and secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Generated database types may be committed; local dumps may not
+supabase/.temp/
+db/*.dump
+db/*.sql
