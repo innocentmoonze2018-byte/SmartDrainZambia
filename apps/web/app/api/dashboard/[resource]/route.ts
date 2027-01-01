@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { canAccessDashboardModule } from "@/lib/dashboard-access";
 import { getDashboardContext } from "@/lib/dashboard-auth";
+import { canSubmitInspection, canWriteMaintenance } from "@/lib/dashboard-permissions";
+import { isRecord, isRecordArray } from "@/lib/dashboard-response";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ res
     if (!canAccessDashboardModule(resource, context.role, context.memberships)) {
       return NextResponse.json({ error: "Your role cannot access this dashboard resource." }, { status: 403 });
     }
+    const userId = context.user.id;
     const supabase = context.supabase;
     const userData = { user: context.user };
 
@@ -25,7 +28,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ res
       ]);
       if (profileResult.error) throw profileResult.error;
       if (membershipResult.error) throw membershipResult.error;
-      return NextResponse.json({ profile: profileResult.data, memberships: membershipResult.data ?? [], email: userData.user.email });
+      if ((profileResult.data !== null && !isRecord(profileResult.data)) || !isRecordArray(membershipResult.data)) {
+        return NextResponse.json({ error: "The dashboard returned invalid settings data." }, { status: 502 });
+      }
+      return NextResponse.json({ profile: profileResult.data, memberships: membershipResult.data, email: userData.user.email });
     }
 
     if (resource === "analytics") {
@@ -37,7 +43,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ res
       if (reports.error) throw reports.error;
       if (inspections.error) throw inspections.error;
       if (maintenance.error) throw maintenance.error;
-      return NextResponse.json({ reports: reports.data ?? [], inspections: inspections.data ?? [], maintenance: maintenance.data ?? [] });
+      if (![reports, inspections, maintenance].every((result) => isRecordArray(result.data))) {
+        return NextResponse.json({ error: "The dashboard returned invalid analytics data." }, { status: 502 });
+      }
+      return NextResponse.json({ reports: reports.data, inspections: inspections.data, maintenance: maintenance.data });
     }
 
     const queries: Record<string, () => PromiseLike<{ data: unknown; error: unknown }>> = {
@@ -55,7 +64,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ res
     if (!query) return NextResponse.json({ error: "Unknown dashboard resource." }, { status: 404 });
     const result = await query();
     if (result.error) throw result.error;
-    return NextResponse.json({ rows: result.data ?? [] });
+    if (!isRecordArray(result.data)) return NextResponse.json({ error: "The dashboard returned an invalid record collection." }, { status: 502 });
+    const rows = result.data.map((row) => {
+      if (resource === "maintenance") return { ...row, can_write: canWriteMaintenance(row, context.role, context.memberships) };
+      if (resource === "inspections") return { ...row, can_submit: canSubmitInspection(row, context.role, context.memberships, userId) };
+      return row;
+    });
+    return NextResponse.json({ rows });
   } catch (error) {
     console.error("Dashboard resource failed:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "This dashboard resource is temporarily unavailable." }, { status: 503 });

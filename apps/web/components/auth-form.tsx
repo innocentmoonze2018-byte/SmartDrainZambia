@@ -8,10 +8,10 @@ import { safeNextPath } from "@/lib/dashboard-access";
 
 type AuthMode = "login" | "register" | "recovery" | "update";
 
-export function AuthForm() {
+export function AuthForm({ initialMode = "login" }: { initialMode?: AuthMode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [mode, setMode] = useState<AuthMode>(() => searchParams.get("mode") === "recovery" ? "recovery" : "login");
+  const [mode, setMode] = useState<AuthMode>(() => initialMode !== "login" ? initialMode : searchParams.get("mode") === "recovery" ? "recovery" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -58,14 +58,16 @@ export function AuthForm() {
         setMessage("If an account matches that email, a recovery link has been sent. Follow the link to choose a new password.");
       } else if (mode === "update") {
         if (password.length < 8) throw new Error("Use a password of at least 8 characters.");
-        const { error: updateError } = await supabase.auth.updateUser({ password });
+        const { data: updateData, error: updateError } = await supabase.auth.updateUser({ password });
         if (updateError) throw updateError;
+        if (!updateData.user) throw new Error("The authentication service did not confirm the password update.");
         setMessage("Your password has been updated.");
         router.push("/dashboard");
         router.refresh();
       } else if (mode === "login") {
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (signInError) throw signInError;
+        if (!signInData.session || !signInData.user) throw new Error("The authentication service did not confirm a session. Please try again.");
         router.push(safeNextPath(searchParams.get("next")));
         router.refresh();
       } else {
@@ -75,6 +77,7 @@ export function AuthForm() {
           email: email.trim(), password, options: { data: { full_name: fullName.trim() } },
         });
         if (signUpError) throw signUpError;
+        if (!data.user) throw new Error("The authentication service did not confirm the registration. Please try again.");
         if (data.session) {
           router.push(safeNextPath(searchParams.get("next")));
           router.refresh();

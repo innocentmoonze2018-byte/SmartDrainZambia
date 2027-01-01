@@ -9,7 +9,8 @@ export type PublicIncident = {
   created_at: string;
   source: "community" | "imported" | "modelled";
   verification: "reported" | "verified" | "inspected";
-  locationSource?: "exact" | "approximate";
+  locationSource?: "exact" | "approximate" | "gps" | "manual";
+  locationAccuracy?: number | null;
   publishedAt?: string | null;
 };
 

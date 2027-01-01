@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Camera, CheckCircle2, Crosshair, MapPin, ShieldC
 import { DrainageMap } from "./drainage-map";
 import { ButtonLink } from "./ui";
 import { incidentCategories } from "@/lib/constants";
+import { validCoordinatePair } from "@/lib/map-utils";
 import { prepareReportPhoto } from "@/lib/photo-processing";
 import { createSubmissionId, isSubmissionId } from "@/lib/submission";
 
@@ -54,6 +55,12 @@ export function ReportForm() {
   const [locating, setLocating] = useState(false);
   const [step, setStep] = useState<ReportStep>(1);
   const previewUrls = useMemo(() => photos.map((photo) => URL.createObjectURL(photo)), [photos]);
+  const parsedLatitude = Number(latitude);
+  const parsedLongitude = Number(longitude);
+  const manualLocation = latitude.trim() && longitude.trim() && validCoordinatePair(parsedLatitude, parsedLongitude)
+    ? { latitude: parsedLatitude, longitude: parsedLongitude }
+    : null;
+  const mapLocation = location ?? manualLocation;
 
   useEffect(() => {
     fetch("/api/public/categories")
@@ -83,8 +90,13 @@ export function ReportForm() {
         chooseLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude, source: "gps", accuracy: position.coords.accuracy });
         setLocating(false);
       },
-      () => {
-        setError("Location permission was not granted. You can still select the location manually on the map.");
+      (positionError) => {
+        const message = positionError.code === positionError.PERMISSION_DENIED
+          ? "Location permission was not granted. You can still select the location manually on the map."
+          : positionError.code === positionError.TIMEOUT
+            ? "GPS capture timed out. Try again or select the location manually on the map."
+            : "Your current position is unavailable. You can still select the location manually on the map.";
+        setError(message);
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
@@ -131,6 +143,9 @@ export function ReportForm() {
       setError("Enter a valid latitude and longitude.");
       return false;
     }
+    // Continuing from this step is the explicit manual confirmation. The map
+    // centre and placeholder values are never used as a fallback location.
+    if (!location) setLocation({ latitude: lat, longitude: lng, source: "manual" });
     setError("");
     return true;
   }
@@ -175,8 +190,11 @@ export function ReportForm() {
         // Guest reporting remains available when no browser session exists.
       }
       const response = await fetch("/api/reports", { method: "POST", body, headers: dataAuthHeader(body) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "The report could not be saved.");
+      const data = await response.json().catch(() => null) as ReportResult & { error?: string } | null;
+      if (!response.ok) throw new Error(data?.error || "The report could not be saved.");
+      if (!data || typeof data.referenceNumber !== "string" || !data.referenceNumber || typeof data.trackingUrl !== "string" || !data.trackingUrl.startsWith("/track")) {
+        throw new Error("The backend returned an incomplete confirmation. No success was assumed; please retry safely.");
+      }
       try { window.sessionStorage.removeItem(submissionStorageKey); } catch { /* Storage is optional. */ }
       setResult(data);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -211,6 +229,10 @@ export function ReportForm() {
 
   return (
     <form onSubmit={submit} className="report-workspace mx-auto max-w-4xl">
+      <div className="mb-4 flex items-center gap-3 text-[11px] font-bold text-slate">
+        <span className="shrink-0 text-teal">Step {step} of 3</span>
+        <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-light-grey" role="progressbar" aria-label="Report progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step}><span className="block h-full rounded-full bg-teal transition-[width]" style={{ width: `${(step / 3) * 100}%` }} /></div>
+      </div>
       <ol className="mb-8 grid gap-3 sm:grid-cols-3" aria-label="Report progress">
         {progressSteps.map((item, index) => (
           <li key={item.number} aria-current={step === item.number ? "step" : undefined} className={`flex min-w-0 items-center gap-3 border-t-2 pt-3 ${step >= item.number ? "border-teal" : "border-light-grey"}`}>
@@ -261,8 +283,8 @@ export function ReportForm() {
             <div><label className="label" htmlFor="latitude">Latitude</label><input id="latitude" className="field" type="number" step="any" inputMode="decimal" value={latitude} onChange={(event) => { setLatitude(event.target.value); setLocation(null); setError(""); }} placeholder="-15.3875" /></div>
             <div><label className="label" htmlFor="longitude">Longitude</label><input id="longitude" className="field" type="number" step="any" inputMode="decimal" value={longitude} onChange={(event) => { setLongitude(event.target.value); setLocation(null); setError(""); }} placeholder="28.2891" /></div>
           </div>
-          <div className="mt-5 h-[360px] overflow-hidden rounded-xl border border-light-grey"><DrainageMap selectedLocation={location ? { latitude: location.latitude, longitude: location.longitude } : latitude && longitude ? { latitude: Number(latitude), longitude: Number(longitude) } : null} onSelect={(lat, lng) => chooseLocation({ latitude: lat, longitude: lng, source: "manual" })} showLegend={false} showLocationMarker={false} className="h-full" /></div>
-          {location ? <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold leading-5 text-teal"><MapPin className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{location.source === "gps" ? "GPS location captured" : "Map location selected"}{location.accuracy ? ` · accuracy ±${Math.round(location.accuracy)} m` : ""}</span></div> : null}
+          <div className="mt-5 h-[360px] overflow-hidden rounded-xl border border-light-grey"><DrainageMap selectedLocation={mapLocation} onSelect={(lat, lng) => chooseLocation({ latitude: lat, longitude: lng, source: "manual" })} showLegend={false} showLocationMarker={false} className="h-full" /></div>
+          {mapLocation ? <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold leading-5 text-teal" aria-live="polite"><MapPin className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{location?.source === "gps" ? "GPS location captured" : location ? "Map location selected" : "Manual coordinates entered — continue to confirm this location"}{location?.accuracy ? ` · accuracy ±${Math.round(location.accuracy)} m` : ""}</span></div> : <p className="mt-3 text-xs leading-5 text-slate">No location is selected yet. The map centre and coordinate placeholders are not used automatically.</p>}
           <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between"><button type="button" onClick={goBack} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-light-grey px-5 py-3 text-sm font-bold text-navy hover:border-teal"><ArrowLeft className="h-4 w-4" />Back</button><button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-teal px-6 py-3 text-sm font-bold text-white hover:bg-[#066b77]">Continue to contact <ArrowRight className="h-4 w-4" /></button></div>
         </section>
       ) : null}
@@ -270,6 +292,10 @@ export function ReportForm() {
       {step === 3 ? (
         <section className="py-8">
           <StepHeading number="03" title="Contact and confirmation" description="Contact details are optional and are kept separately from public map data." />
+          <div className="mt-5 flex flex-col gap-3 rounded-lg border border-[#b9dfca] bg-[#e8f5ed] p-4 text-xs leading-5 text-[#237a4b] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0 break-words"><strong>Location confirmed:</strong> {location?.source === "gps" ? "GPS capture" : location ? "manual map selection" : "manual coordinates"} · {mapLocation?.latitude.toFixed(6)}, {mapLocation?.longitude.toFixed(6)}</span></div>
+            <button type="button" onClick={() => setStep(2)} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-current px-3 py-2 font-bold">Correct location</button>
+          </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="contactName">Name</label><input id="contactName" className="field" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" /></div>
             <div><label className="label" htmlFor="contactPhone">Phone</label><input id="contactPhone" className="field" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} autoComplete="tel" /></div>

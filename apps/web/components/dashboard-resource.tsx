@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ClipboardCheck, FileText, RefreshCw, Wrench } from "lucide-react";
 import { CategoryChart, DistributionChart, MonthlyChart, type ChartDatum } from "./dashboard-charts";
+import { InspectionSubmissionForm, MaintenanceActionForm } from "./dashboard-actions";
 import { EmptyState, StatusBadge } from "./ui";
 import { MetricCard, PageHeading, Panel } from "./design-primitives";
 import { formatStatus } from "@/lib/constants";
+import { validDashboardResourceBody } from "@/lib/dashboard-response";
 
 type Row = Record<string, unknown>;
 type AnalyticsData = Record<string, unknown>;
@@ -27,6 +29,9 @@ export function DashboardResource({ resource, title, description }: { resource: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [activeAction, setActiveAction] = useState<{ type: "maintenance" | "inspections"; row: Row } | null>(null);
+  const [notice, setNotice] = useState("");
+  const pendingNoticeRef = useRef("");
 
   useEffect(() => {
     let cancelled = false;
@@ -35,11 +40,28 @@ export function DashboardResource({ resource, title, description }: { resource: 
       setError("");
       fetch(`/api/dashboard/${resource}`, { cache: "no-store" })
         .then(async (response) => {
-          const body = await response.json();
-          if (!response.ok) throw new Error(body.error || "Unable to load this module.");
-          if (!cancelled) setData(body);
+          const body = await response.json().catch(() => null) as { error?: string } | Record<string, unknown> | null;
+          if (!response.ok) throw new Error((body as { error?: string } | null)?.error || "Unable to load this module.");
+          if (!validDashboardResourceBody(resource, body)) throw new Error("The server returned an incomplete or malformed resource response. No records were assumed.");
+          if (cancelled) return;
+          setData(body);
+          const pendingNotice = pendingNoticeRef.current;
+          if (pendingNotice) {
+            setNotice(pendingNotice);
+            pendingNoticeRef.current = "";
+          }
         })
-        .catch((loadError) => { if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load this module."); })
+        .catch((loadError) => {
+          if (cancelled) return;
+          const message = loadError instanceof Error ? loadError.message : "Unable to load this module.";
+          if (pendingNoticeRef.current) {
+            setNotice("");
+            setError(`The change was saved, but the record list could not be refreshed. ${message} Use Refresh to confirm it before another action.`);
+            pendingNoticeRef.current = "";
+          } else {
+            setError(message);
+          }
+        })
         .finally(() => { if (!cancelled) setLoading(false); });
     }, 0);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -48,6 +70,20 @@ export function DashboardResource({ resource, title, description }: { resource: 
   const rows = useMemo(() => Array.isArray(data.rows) ? data.rows as Row[] : [], [data]);
   const columns = preferredColumns[resource] ?? (rows[0] ? Object.keys(rows[0]).slice(0, 7) : []);
   const refresh = <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-light-grey bg-white px-4 py-2 text-sm font-bold text-navy hover:border-teal"><RefreshCw className="h-4 w-4" />Refresh</button>;
+  const actionForRow = (row: Row): ReactNode => {
+    if (resource === "maintenance" && row.can_write === true) return <button type="button" onClick={() => { setActiveAction({ type: "maintenance", row }); setNotice(""); }} className="inline-flex min-h-11 items-center rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy hover:border-teal hover:text-teal">Update action</button>;
+    if (resource === "inspections" && row.can_submit === true && ["assigned", "in_progress"].includes(String(row.status))) return <button type="button" onClick={() => { setActiveAction({ type: "inspections", row }); setNotice(""); }} className="inline-flex min-h-11 items-center rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy hover:border-teal hover:text-teal">Submit findings</button>;
+    return null;
+  };
+  const hasActions = rows.some((row) => actionForRow(row) !== null);
+  const handleSaved = (message: string) => {
+    // The mutation response is confirmed by the form. Show the success notice
+    // only after the following real resource request also succeeds.
+    pendingNoticeRef.current = message;
+    setNotice("");
+    setActiveAction(null);
+    setRefreshKey((key) => key + 1);
+  };
 
   if (resource === "analytics") return <Analytics data={data} loading={loading} error={error} onRefresh={refresh} />;
   if (resource === "settings") return <SettingsPanel data={data} loading={loading} error={error} onRefresh={refresh} />;
@@ -56,21 +92,24 @@ export function DashboardResource({ resource, title, description }: { resource: 
     <div>
       <PageHeading eyebrow="Operations workspace" title={title} description={description} actions={refresh} />
       {error ? <div role="alert" className="mt-5 rounded-lg border border-[#efc4bf] bg-[#fff0ee] p-4 text-sm text-[#8e332c]">{error}</div> : null}
+      {notice ? <div role="status" className="mt-5 rounded-lg border border-[#b9dfca] bg-[#e8f5ed] p-4 text-sm font-semibold text-[#237a4b]">{notice}</div> : null}
+      {activeAction?.type === "maintenance" ? <MaintenanceActionForm row={activeAction.row} onClose={() => setActiveAction(null)} onSaved={handleSaved} /> : null}
+      {activeAction?.type === "inspections" ? <InspectionSubmissionForm row={activeAction.row} onClose={() => setActiveAction(null)} onSaved={handleSaved} /> : null}
       <Panel title="Record browser" description="Real database rows returned through the authenticated, role-scoped API" className="mt-7 overflow-hidden" action={<span className="text-xs font-bold text-teal">{rows.length} row{rows.length === 1 ? "" : "s"}</span>}>
-        {loading ? <div className="p-12 text-center text-sm text-slate">Loading records…</div> : error ? <EmptyState title="Records unavailable" description="Verified records could not be loaded. No substitute or demonstration rows are shown." /> : rows.length === 0 ? <EmptyState title="No records yet" description="This module uses real database records. New authorised records will appear here automatically." /> : <ResponsiveDataTable rows={rows} columns={columns} />}
+        {loading ? <div className="p-12 text-center text-sm text-slate">Loading records…</div> : error ? <EmptyState title="Records unavailable" description="Verified records could not be loaded. No substitute or demonstration rows are shown." /> : rows.length === 0 ? <EmptyState title="No records yet" description="This module uses real database records. New authorised records will appear here automatically." /> : <ResponsiveDataTable rows={rows} columns={columns} onAction={hasActions ? actionForRow : undefined} />}
       </Panel>
       <p className="mt-4 text-[11px] leading-5 text-slate">Records are returned through the authenticated Supabase client and constrained by Row Level Security.</p>
     </div>
   );
 }
 
-function ResponsiveDataTable({ rows, columns }: { rows: Row[]; columns: string[] }) {
+function ResponsiveDataTable({ rows, columns, onAction }: { rows: Row[]; columns: string[]; onAction?: (row: Row) => ReactNode }) {
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[680px] text-left text-sm">
-          <thead className="bg-off-white text-[11px] uppercase tracking-wide text-slate"><tr>{columns.map((column) => <th key={column} className="px-5 py-3">{column.replaceAll("_", " ")}</th>)}</tr></thead>
-          <tbody className="divide-y divide-light-grey">{rows.map((row, rowIndex) => <tr key={String(row.id ?? rowIndex)}>{columns.map((column) => <td key={column} className="max-w-[280px] px-5 py-4 align-top"><Cell value={row[column]} /></td>)}</tr>)}</tbody>
+          <thead className="bg-off-white text-[11px] uppercase tracking-wide text-slate"><tr>{columns.map((column) => <th key={column} className="px-5 py-3">{column.replaceAll("_", " ")}</th>)}{onAction ? <th className="px-5 py-3">Actions</th> : null}</tr></thead>
+          <tbody className="divide-y divide-light-grey">{rows.map((row, rowIndex) => <tr key={String(row.id ?? rowIndex)}>{columns.map((column) => <td key={column} className="max-w-[280px] px-5 py-4 align-top"><Cell value={row[column]} /></td>)}{onAction ? <td className="px-5 py-4 align-top">{onAction(row)}</td> : null}</tr>)}</tbody>
         </table>
       </div>
       <ul className="divide-y divide-light-grey md:hidden">
@@ -79,6 +118,7 @@ function ResponsiveDataTable({ rows, columns }: { rows: Row[]; columns: string[]
             <dl className="grid gap-3 sm:grid-cols-2">
               {columns.map((column) => <div key={column} className="min-w-0"><dt className="text-[10px] font-extrabold uppercase tracking-wide text-slate">{column.replaceAll("_", " ")}</dt><dd className="mt-1 min-w-0"><Cell value={row[column]} /></dd></div>)}
             </dl>
+            {onAction ? <div className="mt-3">{onAction(row)}</div> : null}
           </li>
         ))}
       </ul>

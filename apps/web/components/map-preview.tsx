@@ -18,8 +18,9 @@ export function MapPreview() {
     let cancelled = false;
     fetch("/api/public/map")
       .then(async (response) => {
-        const data = await response.json().catch(() => ({})) as { incidents?: PublicIncident[]; unavailable?: boolean; error?: string };
-        if (!response.ok || data.unavailable) throw new Error(data.error || "Public map records are temporarily unavailable.");
+        const data = await response.json().catch(() => null) as { incidents?: PublicIncident[]; unavailable?: boolean; error?: string } | null;
+        if (!response.ok || data?.unavailable) throw new Error(data?.error || "Public map records are temporarily unavailable.");
+        if (!data || !Array.isArray(data.incidents)) throw new Error("The public map response was incomplete. No records were assumed.");
         return data;
       })
       .then((data) => { if (!cancelled) setIncidents(data.incidents ?? []); })

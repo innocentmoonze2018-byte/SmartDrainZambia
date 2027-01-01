@@ -4,6 +4,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseRequestClient } from "@/lib/supabase/request";
 import { canAccessDashboardModule } from "@/lib/dashboard-access";
 import { getDashboardContext } from "@/lib/dashboard-auth";
+import { canWriteMaintenance } from "@/lib/dashboard-permissions";
+import { isUuid, singleRpcRecord } from "@/lib/rpc-results";
 
 const priority = z.enum(["low", "medium", "high", "urgent"]);
 const optionalId = z.string().uuid().nullable().optional();
@@ -29,6 +31,21 @@ const updateSchema = z.object({
   priority: priority.optional(),
   dueDate: optionalDate,
 });
+
+function unconfirmed(message: string) {
+  return NextResponse.json({ error: message }, { status: 502 });
+}
+
+function actionConfirmation(row: Record<string, unknown>) {
+  return {
+    id: row.id,
+    status: row.status,
+    title: row.title,
+    priority: row.priority,
+    due_date: row.due_date,
+    completed_at: row.completed_at,
+  };
+}
 
 async function authorisedContext(request: NextRequest) {
   const supabase = await createSupabaseRequestClient(request);
@@ -56,7 +73,9 @@ export async function GET() {
     }
     const { data, error } = await context.supabase.from("maintenance_actions").select("id, report_id, organisation_id, title, status, priority, due_date, completed_at, created_at").order("created_at", { ascending: false });
     if (error) throw error;
-    return NextResponse.json({ rows: data ?? [] });
+    if (!Array.isArray(data)) return unconfirmed("The maintenance response was incomplete. No records were assumed.");
+    const rows = data.map((row) => ({ ...row, can_write: canWriteMaintenance(row, context.role, context.memberships) }));
+    return NextResponse.json({ rows }, { headers: { "Cache-Control": "no-store", "Vary": "Cookie, Authorization" } });
   } catch (error) {
     console.error("Maintenance list failed:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "Maintenance records are temporarily unavailable." }, { status: 503 });
@@ -67,7 +86,7 @@ export async function POST(request: NextRequest) {
   try {
     const context = await authorisedContext(request);
     if (context.error) return context.error;
-    const parsed = createSchema.safeParse(await request.json());
+    const parsed = createSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: "Check the maintenance action fields." }, { status: 400 });
     const input = parsed.data;
     if (!context.isSystem && !context.memberships.some((membership) => membership.organisation_id === input.organisationId && membership.role === "organisation_administrator")) {
@@ -86,7 +105,20 @@ export async function POST(request: NextRequest) {
       p_actor: context.user.id,
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ ok: true, action: data }, { status: 201 });
+    const row = singleRpcRecord(data);
+    const fieldsMatch = row !== null
+      && row.report_id === (input.reportId ?? null)
+      && row.title === input.title
+      && row.description === input.description
+      && row.priority === input.priority
+      && row.due_date === (input.dueDate ?? null)
+      && row.assigned_to === (input.assignedTo ?? null)
+      && row.inspection_finding_id === (input.inspectionFindingId ?? null)
+      && row.drainage_asset_id === (input.drainageAssetId ?? null);
+    if (!row || !isUuid(row.id) || row.organisation_id !== input.organisationId || row.status !== "recommended" || !fieldsMatch) {
+      return unconfirmed("The database did not confirm the maintenance action. Refresh the record list before retrying.");
+    }
+    return NextResponse.json({ ok: true, action: actionConfirmation(row) }, { status: 201 });
   } catch (error) {
     console.error("Maintenance creation failed:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "The maintenance action could not be created." }, { status: 503 });
@@ -97,7 +129,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const context = await authorisedContext(request);
     if (context.error) return context.error;
-    const parsed = updateSchema.safeParse(await request.json());
+    const parsed = updateSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: "Check the maintenance action fields." }, { status: 400 });
     const input = parsed.data;
     const { data, error } = await createSupabaseAdminClient().rpc("update_maintenance_action", {
@@ -110,7 +142,21 @@ export async function PATCH(request: NextRequest) {
       p_actor: context.user.id,
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ ok: true, action: data });
+    const row = singleRpcRecord(data);
+    const fieldsMatch = (input.title === undefined || row?.title === input.title)
+      && (input.description === undefined || row?.description === input.description)
+      && (input.priority === undefined || row?.priority === input.priority)
+      // The RPC uses null to mean no change for omitted dates. An explicitly
+      // supplied null must therefore be confirmed as a cleared date, not
+      // silently treated as a successful no-op.
+      && (input.dueDate === undefined || row?.due_date === input.dueDate);
+    const completionMatches = input.status === "completed"
+      ? typeof row?.completed_at === "string"
+      : row?.completed_at === null;
+    if (!row || !isUuid(row.id) || row.id !== input.actionId || row.status !== input.status || !fieldsMatch || !completionMatches) {
+      return unconfirmed("The database did not confirm the maintenance update. Refresh the record list before retrying.");
+    }
+    return NextResponse.json({ ok: true, action: actionConfirmation(row) });
   } catch (error) {
     console.error("Maintenance update failed:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "The maintenance action could not be updated." }, { status: 503 });
