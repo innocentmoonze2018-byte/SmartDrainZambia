@@ -371,7 +371,14 @@ p { text-wrap: pretty; }
 @keyframes living-network-flow { to { stroke-dashoffset: -280; } }
 
 .network-study { position: relative; width: 100%; overflow: hidden; }
-.network-study svg { display: block; width: 100%; height: auto; }
+.network-study__image { position: absolute; inset: 0; opacity: .38; }
+.network-study__wash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(135deg, rgba(20, 44, 59, .28), rgba(20, 44, 59, .76));
+}
+.network-study svg { position: relative; z-index: 2; display: block; width: 100%; height: auto; }
 .network-study-grid path { fill: none; stroke: rgba(20, 44, 59, .07); stroke-width: 1; }
 .network-study-contours path { fill: none; stroke: rgba(8, 126, 139, .16); stroke-width: 1; }
 .network-study .living-network-line { stroke: var(--teal); }
