@@ -31,6 +31,20 @@ body {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/* The home page uses its illustrative drainage photograph behind translucent
+ * section surfaces. Other pages keep the plain background. */
+.home-page-background {
+  background-color: var(--off-white);
+  background-image: url("/hero-drainage.jpg");
+  background-position: center top;
+  background-size: cover;
+  background-attachment: fixed;
+}
+@media (max-width: 639px) {
+  .home-page-background { background-attachment: scroll; }
+}
+
 ::selection { background: #bcebef; color: var(--navy); }
 a, button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }

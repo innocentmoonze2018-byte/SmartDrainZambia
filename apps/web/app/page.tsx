@@ -61,7 +61,8 @@ const insights = [
 export default function HomePage() {
   return (
     <PublicLayout>
-      <section className="overflow-hidden bg-off-white">
+      <div className="home-page-background">
+      <section className="overflow-hidden bg-off-white/80">
         <div className="container-shell grid items-center gap-10 py-14 lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:py-20">
           <div className="relative z-10">
             <div className="glass-panel animate-glass-enter mb-6 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-teal">
@@ -103,7 +104,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="border-y border-light-grey bg-white">
+      <section className="border-y border-light-grey bg-white/80">
         <div className="container-shell grid gap-6 py-7 sm:grid-cols-3 sm:divide-x sm:divide-light-grey">
           {[
             [ShieldCheck, "Evidence-led", "Review before verification"],
@@ -116,7 +117,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-white py-16 sm:py-24">
+      <section className="bg-white/80 py-16 sm:py-24">
         <div className="container-shell">
           <div className="grid gap-10 lg:grid-cols-[.85fr_1.15fr] lg:gap-20">
             <div>
@@ -134,7 +135,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-navy py-16 text-white sm:py-24">
+      <section className="bg-navy/85 py-16 text-white sm:py-24">
         <div className="container-shell">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div><SectionLabel light>How SmartDrain works</SectionLabel><h2 className="font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">A clear path from problem to progress.</h2></div>
@@ -150,7 +151,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-off-white py-16 sm:py-24">
+      <section className="bg-off-white/80 py-16 sm:py-24">
         <div className="container-shell">
           <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><SectionLabel>Interactive drainage map</SectionLabel><h2 className="font-display text-3xl font-extrabold tracking-[-0.04em] text-navy sm:text-4xl">See the community picture.</h2></div><ButtonLink href="/map" variant="secondary" arrow>Open drainage map</ButtonLink></div>
           <MapPreview />
@@ -158,7 +159,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-white py-16 sm:py-24">
+      <section className="bg-white/80 py-16 sm:py-24">
         <div className="container-shell">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><SectionLabel>Research & insights</SectionLabel><h2 className="font-display text-3xl font-extrabold tracking-[-0.04em] text-navy sm:text-4xl">Better decisions start with better evidence.</h2></div><Link href="/insights" className="inline-flex items-center gap-2 text-sm font-bold text-teal hover:text-navy">View all insights <ArrowRight className="h-4 w-4" /></Link></div>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
@@ -167,7 +168,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-off-white py-16 sm:py-20">
+      <section className="bg-off-white/80 py-16 sm:py-20">
         <div className="container-shell">
           <div className="glass-panel grid overflow-hidden rounded-xl border-[#c7e3e5] lg:grid-cols-[1fr_.8fr]">
             <div className="p-8 sm:p-12"><SectionLabel>Partnerships</SectionLabel><h2 className="max-w-lg font-display text-3xl font-extrabold leading-tight tracking-[-0.04em] text-navy">Built for councils, engineers, researchers and development partners.</h2><p className="mt-5 max-w-lg text-sm leading-7 text-slate">SmartDrain provides a shared platform for public participation, field inspection, maintenance tracking and evidence-based infrastructure planning.</p><ButtonLink href="/partnerships" variant="dark" className="mt-7" arrow>Become a partner</ButtonLink></div>
@@ -176,7 +177,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-white py-16 sm:py-24">
+      <section className="bg-white/80 py-16 sm:py-24">
         <div className="container-shell grid items-center gap-12 lg:grid-cols-2">
           <div><SectionLabel>SmartDrain mobile</SectionLabel><h2 className="font-display text-3xl font-extrabold leading-tight tracking-[-0.04em] text-navy sm:text-4xl">Report from the field.<br />Even when connection is uncertain.</h2><p className="mt-5 max-w-md text-base leading-7 text-slate">The Android and iOS app supports camera capture, GPS location, offline drafts and queued synchronisation for community members and authorised field inspectors.</p><div className="mt-7 flex flex-wrap gap-3"><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><Smartphone className="h-4 w-4 text-teal" />Android</span><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><Smartphone className="h-4 w-4 text-teal" />iOS</span><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><CheckCircle2 className="h-4 w-4 text-teal" />Offline drafts</span></div></div>
           <div className="flex justify-center lg:justify-end">
@@ -199,7 +200,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="border-t border-light-grey bg-off-white py-12"><div className="container-shell flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-display text-2xl font-extrabold tracking-tight text-navy">See a drainage problem?</h2><p className="mt-2 text-sm text-slate">Your observation can help start a better-informed response.</p></div><ButtonLink href="/report" arrow className="self-start sm:self-auto">Report a Problem</ButtonLink></div></section>
+      <section className="border-t border-light-grey bg-off-white/80 py-12"><div className="container-shell flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-display text-2xl font-extrabold tracking-tight text-navy">See a drainage problem?</h2><p className="mt-2 text-sm text-slate">Your observation can help start a better-informed response.</p></div><ButtonLink href="/report" arrow className="self-start sm:self-auto">Report a Problem</ButtonLink></div></section>
+      </div>
     </PublicLayout>
   );
 }
