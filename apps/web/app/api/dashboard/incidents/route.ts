@@ -94,6 +94,17 @@ export async function POST(request: NextRequest) {
       if (!isSystem && !isOrganisationAdmin) return NextResponse.json({ error: "You cannot assign inspections." }, { status: 403 });
       if (!input.organisationId) return NextResponse.json({ error: "Choose an organisation for the inspection." }, { status: 400 });
       if (!isSystem && input.organisationId !== report.responsible_organisation_id) return NextResponse.json({ error: "The inspection organisation does not match this report." }, { status: 403 });
+      if (input.inspectorId) {
+        const { data: inspectorMembership, error: inspectorMembershipError } = await admin
+          .from("organisation_members")
+          .select("user_id")
+          .eq("organisation_id", input.organisationId)
+          .eq("user_id", input.inspectorId)
+          .eq("role", "field_inspector")
+          .maybeSingle();
+        if (inspectorMembershipError) throw inspectorMembershipError;
+        if (!inspectorMembership) return NextResponse.json({ error: "Choose an inspector assigned to this organisation." }, { status: 400 });
+      }
       if (report.status !== "verified") return NextResponse.json({ error: "Verify the report before assigning an inspection." }, { status: 400 });
       const { data: inspection, error: inspectionError } = await admin.from("inspections").insert({
         report_id: report.id,

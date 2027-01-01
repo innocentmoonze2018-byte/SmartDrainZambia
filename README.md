@@ -48,6 +48,7 @@ Apply migrations in order to a **dedicated SmartDrain project**:
 1. `001_create_smartdrain_schema.sql`
 2. `002_functions_and_rls.sql`
 3. `003_reference_data.sql`
+4. `004_tighten_role_rls.sql`
 
 The seed contains only the eight legitimate incident categories and OpenStreetMap attribution metadata. It deliberately contains no fake incidents, organisations or real-world drainage assets. Import boundaries, assets, rainfall and other datasets only with documented provenance, licence, collection date, verification status and confidence level.
 

@@ -618,6 +618,14 @@ export type Database = {
         Args: { p_old: string | null; p_new: string };
         Returns: boolean;
       };
+      can_access_inspection: {
+        Args: { p_inspection: string };
+        Returns: boolean;
+      };
+      can_write_inspection: {
+        Args: { p_inspection: string };
+        Returns: boolean;
+      };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

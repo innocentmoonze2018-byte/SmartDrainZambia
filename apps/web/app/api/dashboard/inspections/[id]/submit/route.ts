@@ -20,9 +20,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { data: inspection, error: inspectionError } = await supabase.from("inspections").select("id, report_id, inspector_id, organisation_id, status").eq("id", id).maybeSingle();
     if (inspectionError) throw inspectionError;
     if (!inspection) return NextResponse.json({ error: "Inspection not found." }, { status: 404 });
-    if (inspection.inspector_id !== userData.user.id) {
-      const { data: profile } = await supabase.from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
-      if (profile?.role !== "system_administrator") return NextResponse.json({ error: "Only the assigned inspector or a system administrator can submit this inspection." }, { status: 403 });
+    const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
+    if (profileError) throw profileError;
+    const isSystemAdmin = profile?.role === "system_administrator";
+    if (inspection.inspector_id !== userData.user.id && !isSystemAdmin) {
+      return NextResponse.json({ error: "Only the assigned inspector or a system administrator can submit this inspection." }, { status: 403 });
+    }
+    if (inspection.inspector_id === userData.user.id && !isSystemAdmin) {
+      const { data: membership, error: membershipError } = await supabase
+        .from("organisation_members")
+        .select("role")
+        .eq("organisation_id", inspection.organisation_id)
+        .eq("user_id", userData.user.id)
+        .eq("role", "field_inspector")
+        .maybeSingle();
+      if (membershipError) throw membershipError;
+      if (!membership) return NextResponse.json({ error: "Your inspector assignment is no longer active." }, { status: 403 });
     }
     const parsed = findingSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "Check the inspection findings." }, { status: 400 });
