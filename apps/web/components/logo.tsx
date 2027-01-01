@@ -13,10 +13,10 @@ export function LogoMark({ className = "h-10 w-10" }: { className?: string }) {
 
 export function Logo({ light = false, href = "/" }: { light?: boolean; href?: string }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-3" aria-label="SmartDrain Zambia home">
-      <LogoMark />
-      <span className="leading-none">
-        <span className={`block font-display text-[19px] font-extrabold tracking-[-0.04em] ${light ? "text-white" : "text-navy"}`}>
+    <Link href={href} className="inline-flex min-w-0 items-center gap-2 sm:gap-3" aria-label="SmartDrain Zambia home">
+      <LogoMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
+      <span className="min-w-0 leading-none">
+        <span className={`block font-display text-[18px] font-extrabold tracking-[-0.04em] sm:text-[19px] ${light ? "text-white" : "text-navy"}`}>
           SmartDrain
         </span>
         <span className={`mt-1 block text-[10px] font-bold uppercase tracking-[0.24em] ${light ? "text-aqua" : "text-teal"}`}>

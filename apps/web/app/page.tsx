@@ -64,8 +64,8 @@ export default function HomePage() {
       <section className="overflow-hidden bg-off-white">
         <div className="container-shell grid items-center gap-10 py-14 lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:py-20">
           <div className="relative z-10">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#c7e3e5] bg-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-teal">
-              <span className="h-1.5 w-1.5 rounded-full bg-teal" /> Infrastructure intelligence for Zambia
+            <div className="glass-panel mb-6 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-teal">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal" /><span>Infrastructure intelligence for Zambia</span>
             </div>
             <h1 className="max-w-2xl font-display text-[42px] font-extrabold leading-[1.06] tracking-[-0.055em] text-navy sm:text-[56px] lg:text-[64px]">
               Building Safer Communities Through <span className="text-teal">Smarter Drainage.</span>
@@ -87,17 +87,17 @@ export default function HomePage() {
             <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-navy shadow-[0_24px_60px_rgba(20,44,59,.16)]">
               <Image src="/hero-drainage.jpg" alt="Illustrative urban drainage channel beside a city road" fill priority sizes="(max-width: 1024px) 90vw, 48vw" className="object-cover" />
               <div className="absolute inset-0 bg-gradient-to-t from-navy/60 via-transparent to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-white">
-                <div>
+              <div className="absolute bottom-5 left-5 right-5 flex flex-col items-start gap-3 text-white sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+                <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-aqua">Lusaka District pilot</div>
-                  <div className="mt-1 font-display text-lg font-bold">From observation to action</div>
+                  <div className="mt-1 font-display text-lg font-bold leading-6">From observation to action</div>
                 </div>
-                <div className="rounded-md border border-white/30 bg-navy/50 px-2.5 py-1.5 text-[10px] font-semibold backdrop-blur">Illustrative imagery</div>
+                <div className="glass-panel-dark shrink-0 rounded-md px-2.5 py-1.5 text-[10px] font-semibold leading-4">Illustrative imagery</div>
               </div>
             </div>
-            <div className="absolute -bottom-5 -left-3 flex items-center gap-3 rounded-lg border border-light-grey bg-white p-3.5 shadow-lg sm:-left-6">
-              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#e3f3f3] text-teal"><Waves className="h-5 w-5" /></div>
-              <div><div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate">Every problem</div><div className="mt-0.5 text-sm font-bold text-navy">visible · locatable · actionable</div></div>
+            <div className="glass-panel relative z-10 mx-3 -mt-3 flex items-start gap-3 rounded-lg p-3.5 shadow-lg lg:absolute lg:-bottom-20 lg:left-6 lg:right-auto lg:mx-0 lg:mt-0 lg:items-center">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#e3f3f3] text-teal"><Waves className="h-5 w-5" /></div>
+              <div className="min-w-0"><div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate">Every problem</div><div className="mt-0.5 text-sm font-bold leading-5 text-navy">visible · locatable · actionable</div></div>
             </div>
           </div>
         </div>
@@ -169,7 +169,7 @@ export default function HomePage() {
 
       <section className="bg-off-white py-16 sm:py-20">
         <div className="container-shell">
-          <div className="grid overflow-hidden rounded-xl bg-[#e3f3f3] lg:grid-cols-[1fr_.8fr]">
+          <div className="glass-panel grid overflow-hidden rounded-xl border-[#c7e3e5] lg:grid-cols-[1fr_.8fr]">
             <div className="p-8 sm:p-12"><SectionLabel>Partnerships</SectionLabel><h2 className="max-w-lg font-display text-3xl font-extrabold leading-tight tracking-[-0.04em] text-navy">Built for councils, engineers, researchers and development partners.</h2><p className="mt-5 max-w-lg text-sm leading-7 text-slate">SmartDrain provides a shared platform for public participation, field inspection, maintenance tracking and evidence-based infrastructure planning.</p><ButtonLink href="/partnerships" variant="dark" className="mt-7" arrow>Become a partner</ButtonLink></div>
             <div className="flex items-center justify-center border-t border-[#c7e3e5] p-8 lg:border-l lg:border-t-0"><div className="grid w-full max-w-xs grid-cols-2 gap-3">{[[BarChart3, "Analytics"], [ClipboardCheck, "Inspections"], [Users, "Organisations"], [MapPin, "GIS layers"]].map(([Icon, label]) => { const IconComponent = Icon as typeof BarChart3; return <div key={String(label)} className="flex flex-col items-center gap-2 rounded-lg border border-[#c7e3e5] bg-white/60 px-3 py-5 text-center"><IconComponent className="h-5 w-5 text-teal" /><span className="text-xs font-bold text-navy">{String(label)}</span></div>; })}</div></div>
           </div>
@@ -179,7 +179,14 @@ export default function HomePage() {
       <section className="bg-white py-16 sm:py-24">
         <div className="container-shell grid items-center gap-12 lg:grid-cols-2">
           <div><SectionLabel>SmartDrain mobile</SectionLabel><h2 className="font-display text-3xl font-extrabold leading-tight tracking-[-0.04em] text-navy sm:text-4xl">Report from the field.<br />Even when connection is uncertain.</h2><p className="mt-5 max-w-md text-base leading-7 text-slate">The Android and iOS app supports camera capture, GPS location, offline drafts and queued synchronisation for community members and authorised field inspectors.</p><div className="mt-7 flex flex-wrap gap-3"><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><Smartphone className="h-4 w-4 text-teal" />Android</span><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><Smartphone className="h-4 w-4 text-teal" />iOS</span><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><CheckCircle2 className="h-4 w-4 text-teal" />Offline drafts</span></div></div>
-          <div className="flex justify-center lg:justify-end"><div className="relative w-[270px] rounded-[30px] border-[7px] border-navy bg-off-white p-4 shadow-2xl"><div className="mx-auto mb-5 h-2 w-16 rounded-full bg-navy" /><div className="rounded-xl bg-navy p-4 text-white"><div className="text-[10px] uppercase tracking-[0.16em] text-aqua">SmartDrain</div><div className="mt-2 font-display text-lg font-bold">Hello, neighbour.</div><p className="mt-2 text-xs leading-5 text-white/60">Help make drainage problems visible and actionable.</p></div><div className="mt-4 rounded-lg bg-white p-4 shadow-sm"><div className="flex items-center gap-2 text-xs font-bold text-navy"><Camera className="h-4 w-4 text-teal" />Report a problem</div><div className="mt-4 h-2 w-4/5 rounded bg-light-grey" /><div className="mt-2 h-2 w-3/5 rounded bg-light-grey" /><div className="mt-5 rounded-md bg-teal py-2.5 text-center text-xs font-bold text-white">Start a report</div></div><div className="mt-4 flex items-center justify-center gap-2 text-[10px] font-semibold text-slate"><span className="h-1.5 w-1.5 rounded-full bg-amber" />Draft saved on this device</div></div></div>
+          <div className="flex justify-center lg:justify-end">
+            <figure className="w-full max-w-[520px]">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-navy shadow-[0_24px_60px_rgba(20,44,59,.16)]">
+                <Image src="/mobile-phone.jpg" alt="Real smartphone resting on a wooden table" fill loading="eager" sizes="(max-width: 1024px) 90vw, 45vw" className="object-cover" />
+              </div>
+              <figcaption className="mt-3 text-[11px] leading-5 text-slate">Real device photograph by John (Giannis) Tekeridis on <a href="https://www.pexels.com/photo/space-gray-iphone-6-215579/" target="_blank" rel="noreferrer" className="font-semibold text-teal underline underline-offset-2">Pexels</a>.</figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 

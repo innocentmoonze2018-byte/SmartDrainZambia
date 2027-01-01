@@ -116,8 +116,11 @@ export function DrainageMap({
             "color:#FFFFFF",
             "font:700 11px Inter,system-ui,sans-serif",
             "padding:6px 9px",
+            "max-width:120px",
+            "line-height:1.4",
+            "text-align:center",
             "pointer-events:none",
-            "white-space:nowrap",
+            "white-space:normal",
           ].join(";");
           locationMarker = new maplibregl.Marker({ element: locationMarkerElement, anchor: "center" })
             .setLngLat(LUSAKA_CENTER)
@@ -178,7 +181,10 @@ export function DrainageMap({
             const [longitude, latitude] = feature.geometry.coordinates;
             const properties = feature.properties ?? {};
             const content = document.createElement("div");
-            content.style.minWidth = "190px";
+            const popupWidth = Math.max(160, Math.min(280, (containerRef.current?.clientWidth ?? 280) - 32));
+            content.style.minWidth = `${Math.min(190, popupWidth - 24)}px`;
+            content.style.maxWidth = `${popupWidth - 24}px`;
+            content.style.overflowWrap = "anywhere";
             const reference = document.createElement("div");
             reference.style.cssText = "font:700 12px system-ui;color:#087E8B;margin-bottom:6px";
             reference.textContent = String(properties.reference_number ?? "Drainage observation");
@@ -189,7 +195,7 @@ export function DrainageMap({
             status.style.cssText = "font:11px system-ui;color:#526675;margin-top:7px";
             status.textContent = `${String(properties.status ?? "submitted").replaceAll("_", " ")} · ${String(properties.source ?? "community")}`;
             content.append(reference, category, status);
-            new maplibregl.Popup({ closeButton: true, maxWidth: "280px" })
+            new maplibregl.Popup({ closeButton: true, maxWidth: `${popupWidth}px` })
               .setLngLat([longitude, latitude])
               .setDOMContent(content)
               .addTo(currentMap);
@@ -246,13 +252,15 @@ export function DrainageMap({
     boundariesSource?.setData(boundaryCollection(boundaries));
   }, [incidents, assets, boundaries, selectedLocation, ready]);
 
+  const hasPositionClass = className?.split(/\s+/).some((token) => ["absolute", "relative", "fixed", "sticky"].includes(token));
+
   return (
-    <div className={cn("relative overflow-hidden bg-off-white", className)}>
+    <div className={cn("overflow-hidden bg-off-white", !hasPositionClass && "relative", className)}>
       <div ref={containerRef} className="absolute inset-0" aria-label="Interactive drainage map of Lusaka, Zambia" role="application" />
       {!ready && !error ? <div className="absolute inset-0 flex items-center justify-center bg-off-white text-sm text-slate">Loading map…</div> : null}
       {error ? <div className="absolute inset-0 flex items-center justify-center bg-off-white px-6 text-center text-sm text-slate">The map could not be loaded. You can still enter coordinates manually.</div> : null}
       {showLegend ? (
-        <div className="pointer-events-none absolute bottom-4 right-4 max-w-[210px] rounded-md border border-light-grey bg-white/95 p-3 shadow-sm backdrop-blur">
+        <div className="glass-overlay pointer-events-none absolute bottom-16 right-4 w-[calc(100%-2rem)] max-w-[210px] rounded-md p-3 shadow-sm">
           <div className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate">Map legend</div>
           <div className="space-y-1.5 text-[11px] text-navy">
             <LegendItem color="#F39B35" label="Reported / awaiting review" />
@@ -262,13 +270,13 @@ export function DrainageMap({
           </div>
         </div>
       ) : null}
-      {onSelect ? <div className="pointer-events-none absolute left-4 top-4 rounded-md bg-navy px-3 py-2 text-[11px] font-semibold text-white shadow-sm">Click the map to set a location</div> : null}
+      {onSelect ? <div className="glass-panel-dark pointer-events-none absolute left-4 top-4 max-w-[calc(100%-2rem)] rounded-md px-3 py-2 text-[11px] font-semibold leading-4 text-white shadow-sm">Click the map to set a location</div> : null}
     </div>
   );
 }
 
 function LegendItem({ color, label }: { color: string; label: string }) {
-  return <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full border border-white" style={{ backgroundColor: color }} />{label}</div>;
+  return <div className="flex min-w-0 items-start gap-2"><span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full border border-white" style={{ backgroundColor: color }} /><span className="min-w-0 break-words leading-4">{label}</span></div>;
 }
 
 function incidentCollection(incidents: PublicIncident[]): FeatureCollection<Geometry> {
