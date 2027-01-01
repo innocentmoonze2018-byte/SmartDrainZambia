@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { LUSAKA_BOUNDS, LUSAKA_CENTER } from "@/lib/constants";
+import { isTileErrorEvent } from "@/lib/map-error-utils";
 import type { DrainageMapProps } from "./drainage-map";
 
 const statusColors: Record<string, string> = {
@@ -53,6 +54,7 @@ export function MapLibreInteractive({
   const latestRef = useRef({ incidents, assets, boundaries, selectedIncidentId, selectedLocation, fitToData, showLocationMarker });
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
+  const [tileWarning, setTileWarning] = useState(false);
 
   useEffect(() => { selectRef.current = onSelect; }, [onSelect]);
   useEffect(() => { selectIncidentRef.current = onSelectIncident; }, [onSelectIncident]);
@@ -65,6 +67,7 @@ export function MapLibreInteractive({
     let cancelled = false;
     let map: MapLibreMap | null = null;
     let loaded = false;
+    let dataInitialised = false;
 
     async function initialise() {
       if (!containerRef.current) return;
@@ -98,19 +101,35 @@ export function MapLibreInteractive({
         });
         mapInstanceRef.current = map;
         map.addControl(new maplibre.AttributionControl({ compact: true }), "bottom-right");
-        map.on("load", () => {
-          if (cancelled || !map) return;
-          loaded = true;
-          addDataLayers(maplibre, map);
-          renderRef.current?.();
-          setReady(true);
-        });
+        const initialiseData = () => {
+          if (cancelled || !map || dataInitialised) return;
+          try {
+            dataInitialised = true;
+            loaded = true;
+            addDataLayers(maplibre, map);
+            renderRef.current?.();
+            setReady(true);
+          } catch {
+            if (!cancelled) {
+              setError(true);
+              onError?.();
+            }
+          }
+        };
+        map.on("style.load", initialiseData);
+        map.on("load", initialiseData);
+        if (map.isStyleLoaded()) initialiseData();
         map.on("click", (event) => {
           if (interactive) selectRef.current?.(event.lngLat.lat, event.lngLat.lng);
         });
-        map.on("error", () => {
-          // Tile/network errors should not erase successfully loaded records.
-          if (!loaded && !cancelled) {
+        map.on("error", (event) => {
+          if (cancelled) return;
+          if (isTileErrorEvent(event)) {
+            setTileWarning(true);
+            return;
+          }
+          // Style and initialisation failures still need the fatal fallback.
+          if (!loaded) {
             setError(true);
             onError?.();
           }
@@ -294,6 +313,7 @@ export function MapLibreInteractive({
   return <>
     <div ref={containerRef} className="absolute inset-0" aria-label="Interactive OpenStreetMap drainage map of Lusaka, Zambia" role="region" />
     {!ready && !error ? <div className="absolute inset-0 flex items-center justify-center bg-off-white px-6 text-center text-sm text-slate">Loading interactive map…</div> : null}
+    {tileWarning && ready && !error ? <div role="status" className="pointer-events-none absolute left-4 top-16 z-10 max-w-[calc(100%-2rem)] rounded-lg bg-white/95 px-3 py-2 text-xs font-semibold text-slate shadow-sm">Base tiles unavailable. Markers and manual coordinates still work.</div> : null}
     {error ? <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-off-white px-6 text-center text-sm text-slate"><span>The interactive map could not be loaded.</span><a href="https://www.openstreetmap.org/#map=11/-15.3875/28.2891" target="_blank" rel="noreferrer" className="font-bold text-teal underline">Open OpenStreetMap</a><span>You can still enter coordinates manually.</span></div> : null}
   </>;
 }
