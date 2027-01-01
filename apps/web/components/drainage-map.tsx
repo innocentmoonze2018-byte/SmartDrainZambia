@@ -59,7 +59,9 @@ export function DrainageMap({
   const selectRef = useRef(onSelect);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
-  selectRef.current = onSelect;
+  useEffect(() => {
+    selectRef.current = onSelect;
+  }, [onSelect]);
 
   useEffect(() => {
     let cancelled = false;

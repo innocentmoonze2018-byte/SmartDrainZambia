@@ -3,7 +3,7 @@ export type PublicIncident = {
   reference_number: string;
   category: string;
   status: string;
-  description: string;
+  description?: string;
   latitude: number;
   longitude: number;
   created_at: string;

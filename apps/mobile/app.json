@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "SmartDrain Zambia",
+    "slug": "smartdrain-zambia",
+    "scheme": "smartdrain",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SmartDrain uses your location to attach an accurate position to a drainage report or inspection."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SmartDrain asks for photo access so you can attach drainage observation photographs.",
+          "cameraPermission": "SmartDrain asks for camera access so you can document drainage observations safely."
+        }
+      ],
+      "expo-notifications"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "zm.smartdrain.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "SmartDrain uses the camera to document drainage observations.",
+        "NSPhotoLibraryUsageDescription": "SmartDrain asks for photo access to attach observation photographs.",
+        "NSLocationWhenInUseUsageDescription": "SmartDrain uses your location to attach an accurate position to a report or inspection."
+      }
+    },
+    "android": {
+      "package": "zm.smartdrain.app",
+      "permissions": ["CAMERA", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"],
+      "adaptiveIcon": {
+        "backgroundColor": "#142C3B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

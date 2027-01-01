@@ -5,6 +5,7 @@ node_modules/
 .next/
 out/
 .vercel
+*.tsbuildinfo
 
 # Expo / React Native
 .expo/
@@ -32,6 +33,5 @@ Thumbs.db
 
 # Generated database types may be committed; local dumps may not
 supabase/.temp/
-supabase/*.sql
 db/*.dump
 db/*.sql
