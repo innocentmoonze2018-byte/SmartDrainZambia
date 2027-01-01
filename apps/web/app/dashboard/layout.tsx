@@ -1,16 +1,14 @@
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard-shell";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getDashboardContext } from "@/lib/dashboard-auth";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  let email: string | null = null;
+  let context: Awaited<ReturnType<typeof getDashboardContext>>;
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data } = await supabase.auth.getUser();
-    email = data.user?.email ?? (data.user ? "Authorised user" : null);
+    context = await getDashboardContext();
   } catch {
-    // Configuration and session errors both lead to the same safe login path.
+    redirect("/login?next=/dashboard");
   }
-  if (!email) redirect("/login?next=/dashboard");
-  return <DashboardShell email={email}>{children}</DashboardShell>;
+  if (!context.user) redirect("/login?next=/dashboard");
+  return <DashboardShell email={context.user.email ?? "Authorised user"} role={context.role} memberships={context.memberships}>{children}</DashboardShell>;
 }

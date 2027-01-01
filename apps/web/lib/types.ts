@@ -9,6 +9,8 @@ export type PublicIncident = {
   created_at: string;
   source: "community" | "imported" | "modelled";
   verification: "reported" | "verified" | "inspected";
+  locationSource?: "exact" | "approximate";
+  publishedAt?: string | null;
 };
 
 export type DashboardIncident = {

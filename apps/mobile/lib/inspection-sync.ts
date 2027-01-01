@@ -14,7 +14,7 @@ async function uploadInspectionPhotos(inspectionId: string, uris: string[]) {
       const response = await fetch(uri);
       const blob = await response.blob();
       const path = `${inspectionId}/inspection-${Date.now()}-${index}.jpg`;
-      const { error } = await client.storage.from("report-photos").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      const { error } = await client.storage.from("inspection-photos").upload(path, blob, { contentType: "image/jpeg", upsert: false });
       if (error) throw error;
       paths.push(path);
     } catch (error) {

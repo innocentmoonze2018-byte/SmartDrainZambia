@@ -1,17 +1,22 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { canAccessDashboardModule } from "@/lib/dashboard-access";
+import { getDashboardContext } from "@/lib/dashboard-auth";
 
 export const dynamic = "force-dynamic";
 
-const resources = new Set(["assets", "inspections", "maintenance", "users", "organisations", "analytics", "data", "notifications", "audit", "settings"]);
+const resources = new Set(["assets", "inspections", "maintenance", "users", "organisations", "analytics", "data", "notifications", "audit", "history", "settings"]);
 
 export async function GET(_request: Request, { params }: { params: Promise<{ resource: string }> }) {
   try {
     const { resource } = await params;
     if (!resources.has(resource)) return NextResponse.json({ error: "Unknown dashboard resource." }, { status: 404 });
-    const supabase = await createSupabaseServerClient();
-    const { data: userData } = await supabase.auth.getUser();
-    if (!userData.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    const context = await getDashboardContext();
+    if (!context.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    if (!canAccessDashboardModule(resource, context.role, context.memberships)) {
+      return NextResponse.json({ error: "Your role cannot access this dashboard resource." }, { status: 403 });
+    }
+    const supabase = context.supabase;
+    const userData = { user: context.user };
 
     if (resource === "settings") {
       const [profileResult, membershipResult] = await Promise.all([
@@ -25,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ res
 
     if (resource === "analytics") {
       const [reports, inspections, maintenance] = await Promise.all([
-        supabase.from("reports").select("id, status, category_id, created_at").limit(2000),
+        supabase.from("reports").select("id, status, category_id, created_at, incident_categories(name, slug)").limit(2000),
         supabase.from("inspections").select("id, status, due_date, created_at"),
         supabase.from("maintenance_actions").select("id, status, priority, due_date, created_at"),
       ]);
@@ -44,6 +49,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ res
       data: () => supabase.from("data_sources").select("id, name, source_type, provider, url, licence, attribution, verification_status, created_at").order("created_at", { ascending: false }),
       notifications: () => supabase.from("notifications").select("id, title, body, notification_type, read_at, created_at, report_id").order("created_at", { ascending: false }),
       audit: () => supabase.from("audit_logs").select("id, actor_id, organisation_id, action, entity_type, entity_id, created_at").order("created_at", { ascending: false }).limit(500),
+      history: () => supabase.from("status_history").select("id, report_id, previous_status, new_status, changed_by, explanation, created_at").order("created_at", { ascending: false }).limit(500),
     };
     const query = queries[resource];
     if (!query) return NextResponse.json({ error: "Unknown dashboard resource." }, { status: 404 });

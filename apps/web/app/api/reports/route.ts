@@ -2,23 +2,19 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabaseRequestClient } from "@/lib/supabase/request";
+import {
+  hasValidImageSignature,
+  reportImageExtension,
+  reportSchema,
+  supportedReportImageTypes,
+} from "@/lib/report-validation";
 
 export const runtime = "nodejs";
 
-const reportSchema = z.object({
-  category: z.string().min(1),
-  description: z.string().trim().min(10).max(5000),
-  latitude: z.coerce.number().min(-90).max(90),
-  longitude: z.coerce.number().min(-180).max(180),
-  locationSource: z.enum(["gps", "manual", "approximate"]).default("manual"),
-  accuracy: z.coerce.number().positive().max(100000).optional().or(z.literal("")),
-  contactName: z.string().trim().max(200).optional().default(""),
-  contactEmail: z.string().trim().max(320).optional().default(""),
-  contactPhone: z.string().trim().max(80).optional().default(""),
-});
-
 export async function POST(request: NextRequest) {
   let reportId: string | null = null;
+  const uploadedPaths: string[] = [];
   try {
     const supabase = createSupabaseAdminClient();
     const form = await request.formData();
@@ -52,26 +48,28 @@ export async function POST(request: NextRequest) {
 
     const photos = form.getAll("photos").filter((value): value is File => value instanceof File && value.size > 0);
     if (photos.length > 5) return NextResponse.json({ error: "Upload no more than five photographs." }, { status: 400 });
+    const photoBytes: Array<{ file: File; bytes: Uint8Array }> = [];
     for (const photo of photos) {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type)) {
+      if (!supportedReportImageTypes.has(photo.type)) {
         return NextResponse.json({ error: "Photos must be JPEG, PNG or WebP images." }, { status: 400 });
       }
       if (photo.size > 10 * 1024 * 1024) return NextResponse.json({ error: "Each photograph must be smaller than 10 MB." }, { status: 400 });
+      const bytes = new Uint8Array(await photo.arrayBuffer());
+      if (!hasValidImageSignature(bytes, photo.type)) {
+        return NextResponse.json({ error: "A photograph does not match its declared image format." }, { status: 400 });
+      }
+      photoBytes.push({ file: photo, bytes });
     }
 
-    // Authenticated reporters are linked to their profile. Guest reports remain
-    // anonymous and receive a high-entropy tracking token instead.
+    // A supplied bearer token must be valid; never silently downgrade it to a guest report.
     let reportedBy: string | null = null;
-    const authorization = request.headers.get("authorization");
-    if (authorization) {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (url && key) {
-        const { createClient } = await import("@supabase/supabase-js");
-        const userClient = createClient(url, key, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
-        const { data: userData } = await userClient.auth.getUser();
-        reportedBy = userData.user?.id ?? null;
+    if (request.headers.get("authorization")) {
+      const userClient = await createSupabaseRequestClient(request);
+      const { data: userData, error: userError } = await userClient.auth.getUser();
+      if (userError || !userData.user) {
+        return NextResponse.json({ error: "Your session is invalid or expired. Log in again or submit as a guest." }, { status: 401 });
       }
+      reportedBy = userData.user.id;
     }
 
     const trackingToken = randomBytes(32).toString("base64url");
@@ -82,7 +80,7 @@ export async function POST(request: NextRequest) {
         category_id: category.id,
         description: input.description,
         location: { type: "Point", coordinates: [input.longitude, input.latitude] },
-        location_accuracy_m: input.accuracy === "" || input.accuracy === undefined ? null : input.accuracy,
+        location_accuracy_m: input.accuracy ?? null,
         location_source: input.locationSource,
         reported_by: reportedBy,
         guest_tracking_token_hash: trackingHash,
@@ -104,19 +102,19 @@ export async function POST(request: NextRequest) {
       if (contactError) throw contactError;
     }
 
-    for (const photo of photos) {
-      const extension = photo.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-      const path = `${report.id}/${randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("report-photos").upload(path, Buffer.from(await photo.arrayBuffer()), {
-        contentType: photo.type,
+    for (const { file, bytes } of photoBytes) {
+      const path = `${report.id}/${randomUUID()}.${reportImageExtension(file.type)}`;
+      const { error: uploadError } = await supabase.storage.from("report-photos").upload(path, Buffer.from(bytes), {
+        contentType: file.type,
         upsert: false,
       });
       if (uploadError) throw uploadError;
+      uploadedPaths.push(path);
       const { error: photoError } = await supabase.from("report_photos").insert({
         report_id: report.id,
         storage_path: path,
-        mime_type: photo.type,
-        size_bytes: photo.size,
+        mime_type: file.type,
+        size_bytes: file.size,
         uploaded_by: reportedBy,
       });
       if (photoError) throw photoError;
@@ -125,13 +123,14 @@ export async function POST(request: NextRequest) {
     const trackingUrl = `/track?reference=${encodeURIComponent(report.reference_number)}#access=${encodeURIComponent(trackingToken)}`;
     return NextResponse.json({ referenceNumber: report.reference_number, trackingUrl }, { status: 201 });
   } catch (error) {
-    // Avoid leaving a partial report if a related write or upload fails.
+    // Remove both database rows and any objects uploaded before a later failure.
     if (reportId) {
       try {
         const supabase = createSupabaseAdminClient();
+        if (uploadedPaths.length) await supabase.storage.from("report-photos").remove(uploadedPaths);
         await supabase.from("reports").delete().eq("id", reportId);
       } catch {
-        // The original error is more useful to the submitter.
+        // The original error is more useful to the submitter; no confirmation was issued.
       }
     }
     console.error("Report submission failed:", error instanceof Error ? error.message : "unknown error");

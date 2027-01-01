@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Geometry } from "geojson";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { canAccessDashboardModule } from "@/lib/dashboard-access";
+import { getDashboardContext } from "@/lib/dashboard-auth";
 import type { PublicIncident } from "@/lib/types";
 import type { MapAsset } from "@/components/drainage-map";
 
@@ -8,9 +9,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: userData } = await supabase.auth.getUser();
-    if (!userData.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    const context = await getDashboardContext();
+    if (!context.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    if (!canAccessDashboardModule("map", context.role, context.memberships)) {
+      return NextResponse.json({ error: "Your role cannot access the workspace map." }, { status: 403 });
+    }
+    const supabase = context.supabase;
     const [reportResult, assetResult, areaResult] = await Promise.all([
       supabase.from("reports").select("id, reference_number, status, location, created_at, incident_categories(name, slug)").order("created_at", { ascending: false }).limit(500),
       supabase.from("drainage_assets").select("id, name, asset_type, location, verification_status").limit(500),

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { DashboardModuleGuard } from "@/components/dashboard-module-guard";
 import { DashboardResource } from "@/components/dashboard-resource";
 
 const modules: Record<string, { resource: string; title: string; description: string }> = {
@@ -12,6 +13,7 @@ const modules: Record<string, { resource: string; title: string; description: st
   data: { resource: "data", title: "Data management", description: "Review data sources, providers, licences, attribution and verification provenance." },
   notifications: { resource: "notifications", title: "Notifications", description: "Review status, inspection, maintenance and system notifications for your account." },
   audit: { resource: "audit", title: "Audit logs", description: "Review authorised audit events and the entities they affected." },
+  history: { resource: "history", title: "Status history", description: "Review report status transitions, explanations and timestamps visible to your authorised role." },
   settings: { resource: "settings", title: "Settings", description: "Review your profile, platform role and organisation memberships." },
 };
 
@@ -24,5 +26,5 @@ export default async function DashboardModulePage({ params }: { params: Promise<
   const { module } = await params;
   const config = modules[module];
   if (!config) notFound();
-  return <DashboardResource resource={config.resource} title={config.title} description={config.description} />;
+  return <DashboardModuleGuard module={module}><DashboardResource resource={config.resource} title={config.title} description={config.description} /></DashboardModuleGuard>;
 }

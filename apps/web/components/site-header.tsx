@@ -43,11 +43,11 @@ export function SiteHeader() {
           </nav>
           <div className="hidden shrink-0 items-center gap-3 sm:flex">
             <Link href="/login" className="px-2 text-[13px] font-semibold text-white/80 transition-colors hover:text-aqua">Login</Link>
-            <Link href="/report" className="inline-flex min-h-10 items-center gap-2 rounded-md bg-teal px-4 py-2.5 text-left text-[13px] font-bold text-white transition-colors hover:bg-[#066b77]">
+            <Link href="/report" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal px-4 py-2.5 text-left text-[13px] font-bold text-white transition-colors hover:bg-[#066b77]">
               Report a problem <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </Link>
           </div>
-          <button type="button" onClick={() => setOpen(!open)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-white/20 text-white xl:hidden" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open}>
+          <button type="button" onClick={() => setOpen(!open)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-white/20 text-white xl:hidden" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open}>
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>

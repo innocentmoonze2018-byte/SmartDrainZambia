@@ -61,6 +61,8 @@ export function GoogleMapsInteractive({
   assets = [],
   boundaries = [],
   onSelect,
+  onSelectIncident,
+  selectedIncidentId = null,
   selectedLocation = null,
   interactive = true,
   fitToData = false,
@@ -71,16 +73,19 @@ export function GoogleMapsInteractive({
   const mapRef = useRef<google.maps.Map | null>(null);
   const renderRef = useRef<(() => void) | null>(null);
   const selectRef = useRef(onSelect);
+  const selectIncidentRef = useRef(onSelectIncident);
   const fitSignatureRef = useRef("");
-  const latestRef = useRef({ incidents, assets, boundaries, selectedLocation, fitToData, showLocationMarker });
+  const focusedIncidentRef = useRef<string | null>(null);
+  const latestRef = useRef({ incidents, assets, boundaries, selectedIncidentId, selectedLocation, fitToData, showLocationMarker });
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
 
   useEffect(() => { selectRef.current = onSelect; }, [onSelect]);
+  useEffect(() => { selectIncidentRef.current = onSelectIncident; }, [onSelectIncident]);
   useEffect(() => {
-    latestRef.current = { incidents, assets, boundaries, selectedLocation, fitToData, showLocationMarker };
+    latestRef.current = { incidents, assets, boundaries, selectedIncidentId, selectedLocation, fitToData, showLocationMarker };
     renderRef.current?.();
-  }, [incidents, assets, boundaries, selectedLocation, fitToData, showLocationMarker]);
+  }, [incidents, assets, boundaries, selectedIncidentId, selectedLocation, fitToData, showLocationMarker]);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,6 +131,7 @@ export function GoogleMapsInteractive({
             ["Status", incident.status.replaceAll("_", " ")],
             ["Source", incident.source],
             ["Verification", incident.verification],
+            ["Location precision", incident.locationSource === "approximate" ? "Approximate public location" : "Exact reported location"],
             ...(incident.description ? [["Observation", incident.description] as [string, string]] : []),
           ]));
           infoWindow.open({ map, anchor: marker });
@@ -156,6 +162,7 @@ export function GoogleMapsInteractive({
           const incidentMarkers: google.maps.Marker[] = [];
           current.incidents.forEach((incident) => {
             if (!Number.isFinite(incident.latitude) || !Number.isFinite(incident.longitude)) return;
+            const isSelected = current.selectedIncidentId === incident.id;
             const marker = new maps.Marker({
               position: { lat: incident.latitude, lng: incident.longitude },
               title: incident.reference_number,
@@ -163,12 +170,15 @@ export function GoogleMapsInteractive({
                 path: maps.SymbolPath.CIRCLE,
                 fillColor: statusColors[incident.status] ?? "#F39B35",
                 fillOpacity: 1,
-                strokeColor: "#FFFFFF",
-                strokeWeight: 2,
-                scale: 7,
+                strokeColor: isSelected ? "#F39B35" : "#FFFFFF",
+                strokeWeight: isSelected ? 3 : 2,
+                scale: isSelected ? 9 : 7,
               },
             });
-            marker.addListener("click", () => showIncident(marker, incident));
+            marker.addListener("click", () => {
+              selectIncidentRef.current?.(incident);
+              showIncident(marker, incident);
+            });
             incidentMarkers.push(marker);
           });
           if (incidentMarkers.length) clusterer = new MarkerClusterer({ map: currentMap, markers: incidentMarkers });
@@ -247,6 +257,12 @@ export function GoogleMapsInteractive({
                 scale: 6,
               },
             }));
+          }
+
+          if (focusedIncidentRef.current !== current.selectedIncidentId) {
+            focusedIncidentRef.current = current.selectedIncidentId;
+            const selectedIncident = current.incidents.find((incident) => incident.id === current.selectedIncidentId);
+            if (selectedIncident) currentMap.panTo({ lat: selectedIncident.latitude, lng: selectedIncident.longitude });
           }
 
           const signature = JSON.stringify({ incidents: current.incidents.map((incident) => incident.id), assets: current.assets.map((asset) => asset.id) });

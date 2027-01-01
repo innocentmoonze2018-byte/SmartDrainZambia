@@ -154,7 +154,7 @@ export default function HomePage() {
         <div className="container-shell">
           <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><SectionLabel>Interactive drainage map</SectionLabel><h2 className="font-display text-3xl font-extrabold tracking-[-0.04em] text-navy sm:text-4xl">See the community picture.</h2></div><ButtonLink href="/map" variant="secondary" arrow>Open drainage map</ButtonLink></div>
           <MapPreview />
-          <p className="mt-4 text-[11px] leading-5 text-slate">Base map by Google Maps. Public markers show verified or otherwise approved observations only; private reporter information is never included.</p>
+          <p className="mt-4 text-[11px] leading-5 text-slate">Base maps use Google Maps when configured, with OpenStreetMap/MapLibre fallback. Public markers show administrator-approved observations only; private reporter information is never included.</p>
         </div>
       </section>
 

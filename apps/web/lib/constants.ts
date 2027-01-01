@@ -93,10 +93,10 @@ export const roleLabels = {
   system_administrator: "System administrator",
 } as const;
 
-export const LUSAKA_CENTER: [number, number] = [-28.2891, -15.3875];
+export const LUSAKA_CENTER: [number, number] = [28.2891, -15.3875];
 export const LUSAKA_BOUNDS: [[number, number], [number, number]] = [
-  [-28.65, -15.75],
-  [-27.95, -15.05],
+  [27.95, -15.75],
+  [28.65, -15.05],
 ];
 
 export function categoryBySlug(slug: string) {

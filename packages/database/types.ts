@@ -40,6 +40,7 @@ export type ReportStatus =
   | "duplicate";
 
 export type LocationSource = "gps" | "manual" | "approximate";
+export type PublicLocationSource = "exact" | "approximate";
 export type ReportSource = "community" | "imported" | "modelled";
 
 export type DataSource = {
@@ -233,6 +234,11 @@ export type Report = {
   responsible_organisation_id: string | null;
   guest_tracking_token_hash: string | null;
   source: ReportSource;
+  public_map_approved: boolean;
+  public_map_approved_at: string | null;
+  public_map_approved_by: string | null;
+  public_map_location: Geometry | null;
+  public_map_location_source: PublicLocationSource;
   created_at: string;
   updated_at: string;
 };
@@ -252,6 +258,11 @@ export type ReportInsert = {
   responsible_organisation_id?: string | null;
   guest_tracking_token_hash?: string | null;
   source?: ReportSource;
+  public_map_approved?: boolean;
+  public_map_approved_at?: string | null;
+  public_map_approved_by?: string | null;
+  public_map_location?: Geometry | null;
+  public_map_location_source?: PublicLocationSource;
   created_at?: string;
   updated_at?: string;
 };
@@ -612,6 +623,30 @@ export type Database = {
     Functions: {
       transition_report_status: {
         Args: { p_report_id: string; p_new_status: ReportStatus; p_explanation?: string | null; p_actor?: string | null };
+        Returns: Report;
+      };
+      assign_report_organisation: {
+        Args: { p_report_id: string; p_organisation_id: string; p_actor?: string | null };
+        Returns: Report;
+      };
+      assign_inspection: {
+        Args: { p_report_id: string; p_organisation_id: string; p_inspector_id?: string | null; p_due_date?: string | null; p_actor?: string | null };
+        Returns: Inspection;
+      };
+      submit_inspection_finding: {
+        Args: { p_inspection_id: string; p_condition_rating: number | null; p_defect_classification?: string | null; p_field_notes?: string; p_recommendations?: string | null; p_photo_paths?: string[]; p_actor?: string | null };
+        Returns: InspectionFinding;
+      };
+      create_maintenance_action: {
+        Args: { p_report_id: string | null; p_organisation_id: string; p_title: string; p_description?: string; p_priority?: string; p_due_date?: string | null; p_assigned_to?: string | null; p_inspection_finding_id?: string | null; p_drainage_asset_id?: string | null; p_actor?: string | null };
+        Returns: MaintenanceAction;
+      };
+      update_maintenance_action: {
+        Args: { p_action_id: string; p_status: string; p_title?: string | null; p_description?: string | null; p_priority?: string | null; p_due_date?: string | null; p_actor?: string | null };
+        Returns: MaintenanceAction;
+      };
+      set_report_publication: {
+        Args: { p_report_id: string; p_approved: boolean; p_public_latitude?: number | null; p_public_longitude?: number | null; p_location_source?: PublicLocationSource; p_explanation?: string | null; p_actor?: string | null };
         Returns: Report;
       };
       is_valid_report_transition: {
