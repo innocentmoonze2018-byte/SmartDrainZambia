@@ -58,7 +58,7 @@ create trigger enforce_report_status_transition
 before update on public.reports for each row execute function public.enforce_report_status_transition();
 
 create or replace function public.record_report_status_history() returns trigger
-security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 declare
   actor uuid;
 begin
@@ -364,16 +364,16 @@ on conflict (id) do nothing;
 drop policy if exists report_photos_storage_read on storage.objects;
 create policy report_photos_storage_read on storage.objects for select to authenticated
 using (bucket_id = 'report-photos' and (
-  owner_id = auth.uid() or exists (
+  owner_id = auth.uid()::text or exists (
     select 1 from public.report_photos rp where rp.storage_path = name and public.can_access_report(rp.report_id)
   )
 ));
 drop policy if exists report_photos_storage_insert on storage.objects;
 create policy report_photos_storage_insert on storage.objects for insert to authenticated
-with check (bucket_id = 'report-photos' and owner_id = auth.uid());
+with check (bucket_id = 'report-photos' and owner_id = auth.uid()::text);
 drop policy if exists report_photos_storage_update on storage.objects;
 create policy report_photos_storage_update on storage.objects for update to authenticated
-using (bucket_id = 'report-photos' and owner_id = auth.uid()) with check (bucket_id = 'report-photos' and owner_id = auth.uid());
+using (bucket_id = 'report-photos' and owner_id = auth.uid()::text) with check (bucket_id = 'report-photos' and owner_id = auth.uid()::text);
 drop policy if exists report_photos_storage_delete on storage.objects;
 create policy report_photos_storage_delete on storage.objects for delete to authenticated
-using (bucket_id = 'report-photos' and owner_id = auth.uid());
+using (bucket_id = 'report-photos' and owner_id = auth.uid()::text);
