@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseRequestClient } from "@/lib/supabase/request";
 import {
@@ -17,7 +16,7 @@ export const runtime = "nodejs";
 function confirmation(referenceNumber: string, accessToken: string, duplicate = false) {
   return NextResponse.json(
     { referenceNumber, trackingUrl: reportTrackingUrl(referenceNumber, accessToken), duplicate },
-    { status: duplicate ? 200 : 201 },
+    { status: duplicate ? 200 : 201, headers: { "Cache-Control": "no-store" } },
   );
 }
 
@@ -81,12 +80,14 @@ export async function POST(request: NextRequest) {
       contactPhone: form.get("contactPhone") || "",
     });
     if (!parsed.success) {
-      return NextResponse.json({ error: "Please check the report fields and location.", issues: parsed.error.issues }, { status: 400 });
+      const issues = parsed.error.issues;
+      const onlyEmailIssue = issues.length > 0 && issues.every((issue) => issue.path[0] === "contactEmail");
+      return NextResponse.json({
+        error: onlyEmailIssue ? "Enter a valid contact email address." : "Please check the report fields and location.",
+        issues,
+      }, { status: 400 });
     }
     const input = parsed.data;
-    if (input.contactEmail && !z.string().email().safeParse(input.contactEmail).success) {
-      return NextResponse.json({ error: "Enter a valid contact email address." }, { status: 400 });
-    }
 
     const { data: category, error: categoryError } = await supabase
       .from("incident_categories")

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import * as ImagePicker from "expo-image-picker";
@@ -26,7 +26,7 @@ export default function ReportScreen() {
   const [locating, setLocating] = useState(false);
   const [confirmation, setConfirmation] = useState<ReportConfirmation | null>(null);
   const [online, setOnline] = useState(true);
-  const [syncing, setSyncing] = useState(false);
+  const syncingRef = useRef(false);
   const [step, setStep] = useState<ReportStep>(1);
 
   useEffect(() => {
@@ -43,8 +43,8 @@ export default function ReportScreen() {
   function update(patch: Partial<ReportDraft>) { setDraft((current) => ({ ...current, ...patch })); setError(""); setNotice(""); }
 
   async function syncQueue() {
-    if (syncing || !apiUrl) return;
-    setSyncing(true);
+    if (syncingRef.current || !apiUrl) return;
+    syncingRef.current = true;
     try {
       const queue = await getQueuedReports();
       for (const item of queue) {
@@ -57,7 +57,7 @@ export default function ReportScreen() {
           await updateQueuedReport(item.id, { attempts: item.attempts + 1, lastError: syncError instanceof Error ? syncError.message : "Synchronisation failed" });
         }
       }
-    } finally { setSyncing(false); }
+    } finally { syncingRef.current = false; }
   }
 
   async function captureGps() {

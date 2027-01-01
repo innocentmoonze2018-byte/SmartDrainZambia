@@ -84,7 +84,7 @@ NEXT_PUBLIC_SITE_URL
 ## Mobile data and offline behaviour
 
 - Supabase sessions use Expo SecureStore on native devices and AsyncStorage on web.
-- Report and inspection forms save local drafts continuously. Report drafts and queued items retain one submission ID across retries, including legacy drafts migrated on first read.
+- Report and inspection forms save local drafts continuously. Report drafts and queued items retain one submission ID across retries. On first read, a report draft with a missing, malformed, or non-canonical submission ID is assigned or normalized and saved back; an existing valid ID is preserved.
 - Network failures create queued items, not submitted reports or inspections.
 - A confirmation, reference number or “submitted” state is shown only after the backend succeeds.
 - Queued items are retried when connectivity returns. Failed items retain their error and attempt count.
@@ -110,6 +110,9 @@ npm --prefix apps/web run lint
 npm --prefix apps/web test
 npm --prefix apps/web run build
 npm --prefix apps/mobile run typecheck
+npm --prefix apps/mobile test
 ```
 
-`.github/workflows/web.yml` runs the web type-check, lint, tests and production build on every push and pull request. The web production build and Android Expo export are validated in the development environment. Backend-dependent screens show configuration or empty states when no dedicated backend is available; they do not invent records or statistics.
+`.github/workflows/web.yml` runs the web type-check, lint, tests and production build, plus the mobile type-check and tests, on every push and pull request. The web production build and Android Expo export are validated in the development environment. Backend-dependent screens show configuration or empty states when no dedicated backend is available; they do not invent records or statistics.
+
+Automated checks do not replace live Supabase report/retry testing, physical-camera testing, legitimate-user Firewall testing, or a Vercel Firewall configuration. Those environment- and device-dependent checks must be verified separately.

@@ -39,3 +39,25 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://smartdrain-zambia.vercel.app
+
+  mobile:
+    name: Type-check and test mobile app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Install locked mobile dependencies
+        run: npm ci
+      - name: Type-check mobile app
+        run: npm run typecheck
+      - name: Run mobile tests
+        run: npm test

@@ -10,12 +10,16 @@ const trackSchema = z.object({
   accessToken: z.string().trim().min(20).max(200).optional().default(""),
 });
 
+function privateJson(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const parsed = trackSchema.safeParse(await request.json());
-    if (!parsed.success) return NextResponse.json({ error: "Enter a valid report reference and access key." }, { status: 400 });
+    if (!parsed.success) return privateJson({ error: "Enter a valid report reference and access key." }, 400);
     const { referenceNumber, accessToken } = parsed.data;
-    if (!accessToken) return NextResponse.json({ error: "The guest access key is required." }, { status: 401 });
+    if (!accessToken) return privateJson({ error: "The guest access key is required." }, 401);
 
     const supabase = createSupabaseAdminClient();
     const hash = createHash("sha256").update(accessToken).digest("hex");
@@ -26,7 +30,7 @@ export async function POST(request: NextRequest) {
       .eq("guest_tracking_token_hash", hash)
       .maybeSingle();
     if (error) throw error;
-    if (!report) return NextResponse.json({ error: "No report matches that reference and access key." }, { status: 404 });
+    if (!report) return privateJson({ error: "No report matches that reference and access key." }, 404);
 
     const { data: history, error: historyError } = await supabase
       .from("status_history")
@@ -38,7 +42,7 @@ export async function POST(request: NextRequest) {
     const location = report.location as { coordinates?: [number, number] } | null;
     const relation = report.incident_categories as unknown as { name?: string; slug?: string } | Array<{ name?: string; slug?: string }> | null;
     const category = Array.isArray(relation) ? relation[0] : relation;
-    return NextResponse.json({
+    return privateJson({
       report: {
         referenceNumber: report.reference_number,
         status: report.status,
@@ -54,6 +58,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Report tracking failed:", error instanceof Error ? error.message : "unknown error");
-    return NextResponse.json({ error: "Tracking is temporarily unavailable." }, { status: 503 });
+    return privateJson({ error: "Tracking is temporarily unavailable." }, 503);
   }
 }

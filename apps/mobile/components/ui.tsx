@@ -20,7 +20,7 @@ export function PrimaryButton({ title, onPress, disabled = false, loading = fals
 }
 
 export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
-  return <View style={styles.fieldWrapper}><Text style={styles.label}>{label}</Text><TextInput placeholderTextColor="#82939E" style={[styles.input, style]} {...props} /></View>;
+  return <View style={styles.fieldWrapper}><Text style={styles.label}>{label}</Text><TextInput placeholderTextColor="#82939E" style={[styles.input, style]} {...props} accessibilityLabel={props.accessibilityLabel ?? label} /></View>;
 }
 
 export function StatusPill({ status }: { status: string }) {

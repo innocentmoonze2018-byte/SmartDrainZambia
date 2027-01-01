@@ -20,4 +20,12 @@ test("only the tracking-hash unique violation is treated as a retry", () => {
   assert.equal(isSubmissionUniqueViolation({ code: "23505", message: "duplicate key value violates unique constraint reports_guest_tracking_token_hash_key" }), true);
   assert.equal(isSubmissionUniqueViolation({ code: "23505", message: "duplicate key value violates unique constraint reports_reference_number_key" }), false);
   assert.equal(isSubmissionUniqueViolation(new Error("other")), false);
+  assert.equal(isSubmissionUniqueViolation({ code: "23505", constraint: "reports_guest_tracking_token_hash_key" }), true);
+});
+
+test("tracking URLs encode the reference and keep the access token in the fragment", () => {
+  assert.equal(
+    reportTrackingUrl("SD A/1", "token?#"),
+    "/track?reference=SD%20A%2F1#access=token%3F%23",
+  );
 });
