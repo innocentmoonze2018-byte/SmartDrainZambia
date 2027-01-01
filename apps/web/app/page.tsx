@@ -15,6 +15,7 @@ import { PublicLayout } from "@/components/public-layout";
 import { MapPreview } from "@/components/map-preview";
 import { ButtonLink, SectionLabel } from "@/components/ui";
 import { LivingCityAtlas, NetworkStudy, TopographicField } from "@/components/living-city";
+import { FloodHeroBackground } from "@/components/flood-hero-background";
 
 const journey = [
   {
@@ -66,6 +67,7 @@ export default function HomePage() {
     <PublicLayout>
       <div className="living-home">
         <section className="living-hero">
+          <FloodHeroBackground />
           <TopographicField dark />
           <div className="container-shell living-hero__grid">
             <div className="living-hero__copy">
