@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getAssignmentOptionOrganisationIds } from "@/lib/dashboard-access";
 
 export const dynamic = "force-dynamic";
 
@@ -51,44 +52,59 @@ export async function GET() {
     });
     let organisations: Array<{ id: string; name: string }> = [];
     let inspectors: Array<{ id: string; full_name: string }> = [];
-    if (["system_administrator", "organisation_administrator", "engineering_reviewer"].includes(context.role ?? "")) {
-      const admin = createSupabaseAdminClient();
-      const isSystem = context.role === "system_administrator";
-      let organisationIds: string[] = [];
-      if (!isSystem) {
-        const { data: memberships, error: membershipError } = await admin
-          .from("organisation_members")
-          .select("organisation_id")
-          .eq("user_id", context.user.id);
-        if (membershipError) throw membershipError;
-        organisationIds = (memberships ?? []).map((member) => member.organisation_id);
-        if (organisationIds.length === 0) return NextResponse.json({ incidents, organisations: [], inspectors: [] });
-      }
+    const admin = createSupabaseAdminClient();
+    const isSystem = context.role === "system_administrator";
+    let memberships: Array<{ organisation_id: string; role: string }> = [];
+    if (!isSystem) {
+      const { data, error: membershipError } = await admin
+        .from("organisation_members")
+        .select("organisation_id, role")
+        .eq("user_id", context.user.id);
+      if (membershipError) throw membershipError;
+      memberships = data ?? [];
+    }
 
-      const organisationQuery = admin.from("organisations").select("id, name").order("name");
-      const organisationResult = isSystem ? await organisationQuery : await organisationQuery.in("id", organisationIds);
-      if (organisationResult.error) throw organisationResult.error;
-      organisations = organisationResult.data ?? [];
+    const organisationIds = getAssignmentOptionOrganisationIds(isSystem, memberships);
+    const canAssign = organisationIds === null || organisationIds.length > 0;
+    if (organisationIds !== null && organisationIds.length === 0) {
+      return NextResponse.json({ incidents, organisations: [], inspectors: [], canAssign: false });
+    }
 
-      let inspectorIds: string[] = [];
-      if (!isSystem) {
-        const { data: inspectorMemberships, error: inspectorMembershipError } = await admin
-          .from("organisation_members")
-          .select("user_id")
-          .in("organisation_id", organisationIds)
-          .eq("role", "field_inspector");
-        if (inspectorMembershipError) throw inspectorMembershipError;
-        inspectorIds = (inspectorMemberships ?? []).map((member) => member.user_id);
-      }
+    const organisationQuery = admin.from("organisations").select("id, name").order("name");
+    const organisationResult = organisationIds === null
+      ? await organisationQuery
+      : await organisationQuery.in("id", organisationIds);
+    if (organisationResult.error) throw organisationResult.error;
+    organisations = organisationResult.data ?? [];
 
-      if (isSystem || inspectorIds.length > 0) {
-        const inspectorQuery = admin.from("profiles").select("id, full_name").order("full_name");
-        const inspectorResult = isSystem ? await inspectorQuery.eq("role", "field_inspector") : await inspectorQuery.in("id", inspectorIds);
-        if (inspectorResult.error) throw inspectorResult.error;
-        inspectors = inspectorResult.data ?? [];
+    if (organisationIds === null) {
+      const { data, error: inspectorError } = await admin
+        .from("profiles")
+        .select("id, full_name")
+        .eq("role", "field_inspector")
+        .order("full_name");
+      if (inspectorError) throw inspectorError;
+      inspectors = data ?? [];
+    } else {
+      const { data: inspectorMemberships, error: inspectorMembershipError } = await admin
+        .from("organisation_members")
+        .select("user_id")
+        .in("organisation_id", organisationIds)
+        .eq("role", "field_inspector");
+      if (inspectorMembershipError) throw inspectorMembershipError;
+      const inspectorIds = (inspectorMemberships ?? []).map((member) => member.user_id);
+
+      if (inspectorIds.length > 0) {
+        const { data, error: inspectorError } = await admin
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", inspectorIds)
+          .order("full_name");
+        if (inspectorError) throw inspectorError;
+        inspectors = data ?? [];
       }
     }
-    return NextResponse.json({ incidents, organisations, inspectors });
+    return NextResponse.json({ incidents, organisations, inspectors, canAssign });
   } catch (error) {
     console.error("Incident list failed:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "Incident records are temporarily unavailable." }, { status: 503 });
