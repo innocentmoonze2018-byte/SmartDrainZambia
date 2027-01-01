@@ -6,7 +6,7 @@ SmartDrain Zambia is an independent CivilTech / CivicTech platform for making dr
 
 ## Applications
 
-- `apps/web` — Next.js 16, TypeScript, Tailwind CSS, MapLibre and Recharts. Contains the public website, reporting and private tracking, authentication, interactive GIS and the authenticated operations dashboard.
+- `apps/web` — Next.js 16, React, TypeScript, Tailwind CSS, Google Maps and Recharts. Contains the public website, reporting and private tracking, authentication, interactive GIS and the authenticated operations dashboard.
 - `apps/mobile` — Expo SDK 58 / React Native, Expo Router and TypeScript. Contains community and role-based engineering interfaces, camera and GPS capture, secure sessions, maps, notifications and offline drafts/queues.
 - `supabase/migrations` — PostgreSQL, PostGIS, RLS, workflow and audit migrations.
 - `packages/database` — shared database types and schema notes.
@@ -62,6 +62,8 @@ NEXT_PUBLIC_SITE_URL
 ```
 
 `SUPABASE_SECRET_KEY` is server-only and must never be exposed through a `NEXT_PUBLIC_*` variable. Classic `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are also supported.
+
+`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is optional. With a browser-restricted Google Maps JavaScript API key, the map provides interactive markers, info windows, layers, clustering and click-to-select. Without a key—or if the API cannot load—the map uses a basic Google Maps embed; custom markers and map click selection are not available in that fallback.
 
 ### Security model
 

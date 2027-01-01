@@ -54,7 +54,7 @@ export function SiteFooter() {
         </div>
         <div className="flex flex-col gap-3 pt-6 text-[11px] leading-5 text-white/65 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} SmartDrain Zambia. Built for evidence-based infrastructure management.</p>
-          <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline hover:text-white">OpenStreetMap</a> contributors</p>
+          <p>Base map by <a href="https://www.google.com/maps" target="_blank" rel="noreferrer" className="underline hover:text-white">Google Maps</a></p>
         </div>
       </div>
     </footer>

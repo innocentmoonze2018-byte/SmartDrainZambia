@@ -64,7 +64,7 @@ export default function HomePage() {
       <section className="overflow-hidden bg-off-white">
         <div className="container-shell grid items-center gap-10 py-14 lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:py-20">
           <div className="relative z-10">
-            <div className="glass-panel mb-6 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-teal">
+            <div className="glass-panel animate-glass-enter mb-6 inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-teal">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal" /><span>Infrastructure intelligence for Zambia</span>
             </div>
             <h1 className="max-w-2xl font-display text-[42px] font-extrabold leading-[1.06] tracking-[-0.055em] text-navy sm:text-[56px] lg:text-[64px]">
@@ -154,7 +154,7 @@ export default function HomePage() {
         <div className="container-shell">
           <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><SectionLabel>Interactive drainage map</SectionLabel><h2 className="font-display text-3xl font-extrabold tracking-[-0.04em] text-navy sm:text-4xl">See the community picture.</h2></div><ButtonLink href="/map" variant="secondary" arrow>Open drainage map</ButtonLink></div>
           <MapPreview />
-          <p className="mt-4 text-[11px] leading-5 text-slate">Map data © OpenStreetMap contributors. Public markers show verified or otherwise approved observations only; private reporter information is never included.</p>
+          <p className="mt-4 text-[11px] leading-5 text-slate">Base map by Google Maps. Public markers show verified or otherwise approved observations only; private reporter information is never included.</p>
         </div>
       </section>
 
@@ -180,12 +180,21 @@ export default function HomePage() {
         <div className="container-shell grid items-center gap-12 lg:grid-cols-2">
           <div><SectionLabel>SmartDrain mobile</SectionLabel><h2 className="font-display text-3xl font-extrabold leading-tight tracking-[-0.04em] text-navy sm:text-4xl">Report from the field.<br />Even when connection is uncertain.</h2><p className="mt-5 max-w-md text-base leading-7 text-slate">The Android and iOS app supports camera capture, GPS location, offline drafts and queued synchronisation for community members and authorised field inspectors.</p><div className="mt-7 flex flex-wrap gap-3"><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><Smartphone className="h-4 w-4 text-teal" />Android</span><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><Smartphone className="h-4 w-4 text-teal" />iOS</span><span className="inline-flex items-center gap-2 rounded-md border border-light-grey px-3 py-2 text-xs font-bold text-navy"><CheckCircle2 className="h-4 w-4 text-teal" />Offline drafts</span></div></div>
           <div className="flex justify-center lg:justify-end">
-            <figure className="w-full max-w-[520px]">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-navy shadow-[0_24px_60px_rgba(20,44,59,.16)]">
-                <Image src="/mobile-phone.jpg" alt="Real smartphone resting on a wooden table" fill loading="eager" sizes="(max-width: 1024px) 90vw, 45vw" className="object-cover" />
+            <div className="phone-mockup animate-soft-float relative w-[270px] rounded-[30px] border-[7px] border-navy bg-off-white p-4 shadow-2xl" role="img" aria-label="SmartDrain mobile app mockup">
+              <div className="mx-auto mb-5 h-2 w-16 rounded-full bg-navy" />
+              <div className="glass-panel-dark rounded-xl p-4 text-white">
+                <div className="text-[10px] uppercase tracking-[0.16em] text-aqua">SmartDrain</div>
+                <div className="mt-2 font-display text-lg font-bold">Hello, neighbour.</div>
+                <p className="mt-2 text-xs leading-5 text-white/60">Help make drainage problems visible and actionable.</p>
               </div>
-              <figcaption className="mt-3 text-[11px] leading-5 text-slate">Real device photograph by John (Giannis) Tekeridis on <a href="https://www.pexels.com/photo/space-gray-iphone-6-215579/" target="_blank" rel="noreferrer" className="font-semibold text-teal underline underline-offset-2">Pexels</a>.</figcaption>
-            </figure>
+              <div className="glass-elevated mt-4 rounded-lg p-4 shadow-sm">
+                <div className="flex items-center gap-2 text-xs font-bold text-navy"><Camera className="h-4 w-4 text-teal" />Report a problem</div>
+                <div className="mt-4 h-2 w-4/5 rounded bg-light-grey" />
+                <div className="mt-2 h-2 w-3/5 rounded bg-light-grey" />
+                <div className="mt-5 rounded-md bg-teal py-2.5 text-center text-xs font-bold text-white">Start a report</div>
+              </div>
+              <div className="mt-4 flex items-center justify-center gap-2 text-[10px] font-semibold text-slate"><span className="animate-status-pulse h-1.5 w-1.5 rounded-full bg-amber" />Draft saved on this device</div>
+            </div>
           </div>
         </div>
       </section>

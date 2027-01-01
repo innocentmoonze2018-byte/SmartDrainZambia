@@ -31,7 +31,7 @@ export function MapPreview() {
             <div className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-teal">Live overview</div>
             <h3 className="mt-2 font-display text-xl font-extrabold tracking-tight text-navy">Public incidents</h3>
           </div>
-          <div className="shrink-0"><Badge tone="teal"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal" />OSM base</Badge></div>
+          <div className="shrink-0"><Badge tone="teal"><span className="animate-status-pulse h-1.5 w-1.5 shrink-0 rounded-full bg-teal" />Google Maps</Badge></div>
         </div>
         <p className="mt-3 text-sm leading-6 text-slate">Verified public observations appear here with their source and review status clearly labelled.</p>
         <div className="mt-6 flex-1">

@@ -35,9 +35,9 @@ export async function GET() {
         verification: report.status === "inspected" || report.status === "resolved" ? "inspected" as const : "verified" as const,
       }];
     });
-    return NextResponse.json({ incidents, attribution: "© OpenStreetMap contributors" });
+    return NextResponse.json({ incidents, attribution: "Base map by Google Maps" });
   } catch (error) {
     console.error("Public map unavailable:", error instanceof Error ? error.message : "unknown error");
-    return NextResponse.json({ incidents: [], attribution: "© OpenStreetMap contributors", unavailable: true });
+    return NextResponse.json({ incidents: [], attribution: "Base map by Google Maps", unavailable: true });
   }
 }
