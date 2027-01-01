@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -9,8 +9,17 @@ import {
   reportSchema,
   supportedReportImageTypes,
 } from "@/lib/report-validation";
+import { normalizeSubmissionId } from "@/lib/submission";
+import { hashSubmissionSecret, isSubmissionUniqueViolation, reportTrackingUrl } from "@/lib/report-submission";
 
 export const runtime = "nodejs";
+
+function confirmation(referenceNumber: string, accessToken: string, duplicate = false) {
+  return NextResponse.json(
+    { referenceNumber, trackingUrl: reportTrackingUrl(referenceNumber, accessToken), duplicate },
+    { status: duplicate ? 200 : 201 },
+  );
+}
 
 export async function POST(request: NextRequest) {
   let reportId: string | null = null;
@@ -18,6 +27,48 @@ export async function POST(request: NextRequest) {
   try {
     const supabase = createSupabaseAdminClient();
     const form = await request.formData();
+    const rawSubmissionId = form.get("submissionId");
+    if (rawSubmissionId !== null && typeof rawSubmissionId !== "string") {
+      return NextResponse.json({ error: "Enter a valid submission ID." }, { status: 400 });
+    }
+    let submissionId: string;
+    try {
+      // Older API clients remain compatible; new clients supply a stable UUID.
+      submissionId = rawSubmissionId === null ? randomUUID() : normalizeSubmissionId(rawSubmissionId);
+    } catch {
+      return NextResponse.json({ error: "Enter a valid submission ID." }, { status: 400 });
+    }
+    // For new reports the random submission ID is also the guest access secret.
+    // Persist only its SHA-256 hash so retries can recreate the original URL.
+    const trackingToken = submissionId;
+    const trackingHash = hashSubmissionSecret(trackingToken);
+
+    // A supplied bearer token must be valid; never silently downgrade it to a guest report.
+    let reportedBy: string | null = null;
+    if (request.headers.get("authorization")) {
+      const userClient = await createSupabaseRequestClient(request);
+      const { data: userData, error: userError } = await userClient.auth.getUser();
+      if (userError || !userData.user) {
+        return NextResponse.json({ error: "Your session is invalid or expired. Log in again or submit as a guest." }, { status: 401 });
+      }
+      reportedBy = userData.user.id;
+    }
+
+    const findExistingSubmission = async () => {
+      const result = await supabase
+        .from("reports")
+        .select("id, reference_number")
+        .eq("guest_tracking_token_hash", trackingHash)
+        .maybeSingle();
+      if (result.error) throw result.error;
+      return result.data;
+    };
+
+    // Check before revalidating the payload so a retry still returns the original
+    // confirmation if a category or other reference data changes later.
+    const existing = await findExistingSubmission();
+    if (existing) return confirmation(existing.reference_number, trackingToken, true);
+
     const parsed = reportSchema.safeParse({
       category: form.get("category"),
       description: form.get("description"),
@@ -61,19 +112,6 @@ export async function POST(request: NextRequest) {
       photoBytes.push({ file: photo, bytes });
     }
 
-    // A supplied bearer token must be valid; never silently downgrade it to a guest report.
-    let reportedBy: string | null = null;
-    if (request.headers.get("authorization")) {
-      const userClient = await createSupabaseRequestClient(request);
-      const { data: userData, error: userError } = await userClient.auth.getUser();
-      if (userError || !userData.user) {
-        return NextResponse.json({ error: "Your session is invalid or expired. Log in again or submit as a guest." }, { status: 401 });
-      }
-      reportedBy = userData.user.id;
-    }
-
-    const trackingToken = randomBytes(32).toString("base64url");
-    const trackingHash = createHash("sha256").update(trackingToken).digest("hex");
     const { data: report, error: reportError } = await supabase
       .from("reports")
       .insert({
@@ -89,7 +127,15 @@ export async function POST(request: NextRequest) {
       })
       .select("id, reference_number")
       .single();
-    if (reportError) throw reportError;
+    if (reportError) {
+      // Another request may have committed the same ID after our lookup.
+      // The database unique constraint is the final concurrency guard.
+      if (isSubmissionUniqueViolation(reportError)) {
+        const concurrent = await findExistingSubmission();
+        if (concurrent) return confirmation(concurrent.reference_number, trackingToken, true);
+      }
+      throw reportError;
+    }
     reportId = report.id;
 
     if (input.contactName || input.contactEmail || input.contactPhone) {
@@ -120,8 +166,7 @@ export async function POST(request: NextRequest) {
       if (photoError) throw photoError;
     }
 
-    const trackingUrl = `/track?reference=${encodeURIComponent(report.reference_number)}#access=${encodeURIComponent(trackingToken)}`;
-    return NextResponse.json({ referenceNumber: report.reference_number, trackingUrl }, { status: 201 });
+    return confirmation(report.reference_number, trackingToken);
   } catch (error) {
     // Remove both database rows and any objects uploaded before a later failure.
     if (reportId) {

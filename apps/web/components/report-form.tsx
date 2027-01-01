@@ -6,10 +6,28 @@ import { ArrowLeft, ArrowRight, Camera, CheckCircle2, Crosshair, MapPin, ShieldC
 import { DrainageMap } from "./drainage-map";
 import { ButtonLink } from "./ui";
 import { incidentCategories } from "@/lib/constants";
+import { prepareReportPhoto } from "@/lib/photo-processing";
+import { createSubmissionId, isSubmissionId } from "@/lib/submission";
 
 type LocationValue = { latitude: number; longitude: number; source: "gps" | "manual" | "approximate"; accuracy?: number };
 type CategoryValue = { slug: string; name: string; description: string };
 type ReportStep = 1 | 2 | 3;
+type ReportResult = { referenceNumber: string; trackingUrl: string; duplicate?: boolean };
+
+const submissionStorageKey = "smartdrain.report-submission-id.v1";
+
+function initialSubmissionId(): string {
+  if (typeof window === "undefined") return createSubmissionId();
+  try {
+    const saved = window.sessionStorage.getItem(submissionStorageKey);
+    if (isSubmissionId(saved)) return saved.toLowerCase();
+    const id = createSubmissionId();
+    window.sessionStorage.setItem(submissionStorageKey, id);
+    return id;
+  } catch {
+    return createSubmissionId();
+  }
+}
 
 const progressSteps = [
   { number: 1, title: "Describe", text: "Category and photographs" },
@@ -22,6 +40,8 @@ export function ReportForm() {
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
+  const [processingPhotos, setProcessingPhotos] = useState(false);
+  const [submissionId] = useState(initialSubmissionId);
   const [location, setLocation] = useState<LocationValue | null>(null);
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -30,7 +50,7 @@ export function ReportForm() {
   const [contactPhone, setContactPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<{ referenceNumber: string; trackingUrl: string } | null>(null);
+  const [result, setResult] = useState<ReportResult | null>(null);
   const [locating, setLocating] = useState(false);
   const [step, setStep] = useState<ReportStep>(1);
   const previewUrls = useMemo(() => photos.map((photo) => URL.createObjectURL(photo)), [photos]);
@@ -71,11 +91,26 @@ export function ReportForm() {
     );
   }
 
-  function addPhotos(files: FileList | null) {
-    if (!files) return;
-    const next = [...photos, ...Array.from(files)].slice(0, 5);
-    setPhotos(next);
-    setError(next.length === 5 && files.length + photos.length > 5 ? "You can upload up to five photographs." : "");
+  async function addPhotos(files: FileList | null) {
+    if (!files || processingPhotos) return;
+    const selected = Array.from(files);
+    const available = Math.max(0, 5 - photos.length);
+    if (!available) {
+      setError("You can upload up to five photographs.");
+      return;
+    }
+    const accepted = selected.slice(0, available);
+    setError(accepted.length < selected.length ? "You can upload up to five photographs." : "");
+    if (!accepted.length) return;
+    setProcessingPhotos(true);
+    try {
+      const prepared = await Promise.all(accepted.map((file) => prepareReportPhoto(file)));
+      setPhotos((current) => [...current, ...prepared].slice(0, 5));
+    } catch (photoError) {
+      setError(photoError instanceof Error ? photoError.message : "The photograph could not be prepared.");
+    } finally {
+      setProcessingPhotos(false);
+    }
   }
 
   function validateDetails() {
@@ -103,6 +138,10 @@ export function ReportForm() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (processingPhotos) {
+      setError("Please wait while the photographs are prepared.");
+      return;
+    }
     if (step === 1) {
       if (validateDetails()) setStep(2);
       return;
@@ -116,6 +155,7 @@ export function ReportForm() {
     setSubmitting(true);
     try {
       const body = new FormData();
+      body.set("submissionId", submissionId);
       body.set("category", category);
       body.set("description", description);
       body.set("latitude", String(Number(latitude)));
@@ -137,6 +177,7 @@ export function ReportForm() {
       const response = await fetch("/api/reports", { method: "POST", body, headers: dataAuthHeader(body) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The report could not be saved.");
+      try { window.sessionStorage.removeItem(submissionStorageKey); } catch { /* Storage is optional. */ }
       setResult(data);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (submissionError) {
@@ -159,6 +200,7 @@ export function ReportForm() {
         <div className="section-kicker mt-6">Backend confirmation received</div>
         <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-navy">Your report has been submitted.</h2>
         <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate">Keep this reference and the private tracking link. A community submission is an observation, not a verified engineering assessment.</p>
+        {result.duplicate ? <p className="mx-auto mt-3 max-w-md text-sm font-semibold text-teal">This report was already received. Your original confirmation is shown again; no duplicate was created.</p> : null}
         <div className="mt-7 rounded-lg bg-off-white p-5"><div className="text-[11px] font-bold uppercase tracking-[0.15em] text-slate">Reference number</div><div className="mt-2 break-all font-display text-2xl font-extrabold tracking-wide text-navy">{result.referenceNumber}</div></div>
         <a href={result.trackingUrl} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-md bg-teal px-6 py-3 text-sm font-bold text-white hover:bg-[#066b77]">Open private tracking link</a>
         <div className="mt-5 break-all rounded-md border border-light-grey p-3 text-left text-[11px] leading-5 text-slate"><strong className="text-navy">Save this link:</strong> {absoluteTrackingUrl}<br />The access key after # is private and is not sent to the server in the URL.</div>
@@ -199,12 +241,12 @@ export function ReportForm() {
           <div className="mt-5">
             <span className="label">Photographs <span className="font-normal text-slate">(optional, up to 5)</span></span>
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[#b7cdd2] bg-off-white px-5 py-7 text-center hover:border-teal">
-              <Upload className="h-5 w-5 text-teal" /><span className="mt-2 text-sm font-bold text-navy">Add photographs</span><span className="mt-1 text-xs text-slate">JPEG, PNG or WebP · maximum 10 MB each</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" aria-label="Add report photographs" onChange={(event) => addPhotos(event.target.files)} />
+              <Upload className="h-5 w-5 text-teal" /><span className="mt-2 text-sm font-bold text-navy">{processingPhotos ? "Preparing photographs…" : "Add photographs"}</span><span className="mt-1 text-xs text-slate">Resized and compressed in your browser · JPEG, PNG or WebP</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={processingPhotos} className="sr-only" aria-label="Add report photographs" onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} />
             </label>
             {photos.length ? <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">{photos.map((photo, index) => <div key={`${photo.name}-${index}`} className="relative"><img src={previewUrls[index]} alt={`Selected upload ${index + 1}`} className="h-20 w-full rounded-md object-cover" /><button type="button" onClick={() => setPhotos(photos.filter((_, photoIndex) => photoIndex !== index))} className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-navy p-1 text-white" aria-label={`Remove ${photo.name}`}><X className="h-3 w-3" /></button><span className="mt-1 block truncate text-[10px] text-slate">{photo.name}</span></div>)}</div> : null}
           </div>
-          <div className="mt-8 flex justify-end"><button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-teal px-6 py-3 text-sm font-bold text-white hover:bg-[#066b77]">Continue to location <ArrowRight className="h-4 w-4" /></button></div>
+          <div className="mt-8 flex justify-end"><button type="submit" disabled={processingPhotos} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-teal px-6 py-3 text-sm font-bold text-white hover:bg-[#066b77] disabled:opacity-60">Continue to location <ArrowRight className="h-4 w-4" /></button></div>
         </section>
       ) : null}
 

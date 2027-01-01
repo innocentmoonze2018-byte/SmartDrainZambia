@@ -1,7 +1,9 @@
 import { apiUrl, supabase } from "./supabase";
+import { ensureSubmissionId } from "./submission";
+import { prepareReportPhoto } from "./photo-processing";
 import type { ReportDraft } from "./offline";
 
-export type ReportConfirmation = { referenceNumber: string; trackingUrl: string };
+export type ReportConfirmation = { referenceNumber: string; trackingUrl: string; duplicate?: boolean };
 
 export class ReportSyncError extends Error {
   status: number;
@@ -10,7 +12,9 @@ export class ReportSyncError extends Error {
 
 export async function submitReport(payload: ReportDraft): Promise<ReportConfirmation> {
   if (!apiUrl) throw new ReportSyncError("The mobile API URL is not configured.", 503);
+  const submissionId = ensureSubmissionId(payload.submissionId);
   const form = new FormData();
+  form.append("submissionId", submissionId);
   form.append("category", payload.category);
   form.append("description", payload.description);
   if (payload.latitude !== null && payload.longitude !== null) {
@@ -22,10 +26,10 @@ export async function submitReport(payload: ReportDraft): Promise<ReportConfirma
   form.append("contactName", payload.contactName);
   form.append("contactEmail", payload.contactEmail);
   form.append("contactPhone", payload.contactPhone);
-  payload.photos.forEach((uri, index) => {
-    const name = uri.split("/").pop() || `photo-${index + 1}.jpg`;
-    form.append("photos", { uri, name, type: "image/jpeg" } as unknown as Blob);
-  });
+  for (const [index, originalUri] of payload.photos.entries()) {
+    const uri = await prepareReportPhoto(originalUri);
+    form.append("photos", { uri, name: `report-photo-${index + 1}.jpg`, type: "image/jpeg" } as unknown as Blob);
+  }
   const headers: Record<string, string> = {};
   if (supabase) {
     const { data } = await supabase.auth.getSession();
@@ -37,8 +41,8 @@ export async function submitReport(payload: ReportDraft): Promise<ReportConfirma
   } catch {
     throw new ReportSyncError("Network unavailable. This report is still only a local draft.", 0);
   }
-  const body = await response.json().catch(() => ({})) as { error?: string; referenceNumber?: string; trackingUrl?: string };
+  const body = await response.json().catch(() => ({})) as { error?: string; referenceNumber?: string; trackingUrl?: string; duplicate?: boolean };
   if (!response.ok) throw new ReportSyncError(body.error || "The report could not be saved.", response.status);
   if (!body.referenceNumber || !body.trackingUrl) throw new ReportSyncError("The backend did not return a confirmation.", 502);
-  return { referenceNumber: body.referenceNumber, trackingUrl: body.trackingUrl };
+  return { referenceNumber: body.referenceNumber, trackingUrl: body.trackingUrl, duplicate: body.duplicate };
 }

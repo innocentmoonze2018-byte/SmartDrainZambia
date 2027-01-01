@@ -10,12 +10,15 @@ import { clearReportDraft, getQueuedReports, getReportDraft, queueReport, remove
 import { ReportSyncError, submitReport, type ReportConfirmation } from "../../lib/report-sync";
 import { apiUrl } from "../../lib/supabase";
 import { notifyReportSaved } from "../../lib/notifications";
+import { createSubmissionId } from "../../lib/submission";
 
-const emptyDraft: ReportDraft = { category: "", description: "", latitude: null, longitude: null, locationSource: "manual", contactName: "", contactEmail: "", contactPhone: "", photos: [] };
+function createEmptyDraft(): ReportDraft {
+  return { submissionId: createSubmissionId(), category: "", description: "", latitude: null, longitude: null, locationSource: "manual", contactName: "", contactEmail: "", contactPhone: "", photos: [] };
+}
 type ReportStep = 1 | 2 | 3;
 
 export default function ReportScreen() {
-  const [draft, setDraft] = useState<ReportDraft>(emptyDraft);
+  const [draft, setDraft] = useState<ReportDraft>(createEmptyDraft);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -27,7 +30,7 @@ export default function ReportScreen() {
   const [step, setStep] = useState<ReportStep>(1);
 
   useEffect(() => {
-    void getReportDraft().then((saved) => { if (saved) setDraft({ ...emptyDraft, ...saved }); setLoaded(true); });
+    void getReportDraft().then((saved) => { if (saved) setDraft({ ...createEmptyDraft(), ...saved }); setLoaded(true); });
     const unsubscribe = NetInfo.addEventListener((state) => { setOnline(state.isConnected !== false); if (state.isConnected) void syncQueue(); });
     void syncQueue();
     return unsubscribe;
@@ -116,7 +119,7 @@ export default function ReportScreen() {
     try {
       const result = await submitReport(draft);
       await clearReportDraft();
-      setDraft(emptyDraft);
+      setDraft(createEmptyDraft());
       setConfirmation(result);
       await notifyReportSaved(result.referenceNumber);
     } catch (submitError) {

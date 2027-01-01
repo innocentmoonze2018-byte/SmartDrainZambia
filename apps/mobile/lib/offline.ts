@@ -1,6 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ensureSubmissionId } from "./submission";
 
 export type ReportDraft = {
+  /** Stable across retries and persisted offline queue entries. */
+  submissionId: string;
   category: string;
   description: string;
   latitude: number | null;
@@ -47,7 +50,9 @@ const INSPECTION_QUEUE_KEY = "smartdrain.inspection-queue.v1";
 async function readArray<T>(key: string): Promise<T[]> {
   try {
     const value = await AsyncStorage.getItem(key);
-    return value ? JSON.parse(value) as T[] : [];
+    if (!value) return [];
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed as T[] : [];
   } catch {
     return [];
   }
@@ -58,13 +63,18 @@ async function writeArray<T>(key: string, value: T[]) {
 }
 
 export async function saveReportDraft(payload: ReportDraft) {
-  await AsyncStorage.setItem(REPORT_DRAFT_KEY, JSON.stringify({ ...payload, savedAt: new Date().toISOString() }));
+  const normalized = { ...payload, submissionId: ensureSubmissionId(payload.submissionId) };
+  await AsyncStorage.setItem(REPORT_DRAFT_KEY, JSON.stringify({ ...normalized, savedAt: new Date().toISOString() }));
 }
 
 export async function getReportDraft(): Promise<(ReportDraft & { savedAt?: string }) | null> {
   try {
     const value = await AsyncStorage.getItem(REPORT_DRAFT_KEY);
-    return value ? JSON.parse(value) : null;
+    if (!value) return null;
+    const draft = JSON.parse(value) as ReportDraft & { savedAt?: string };
+    const submissionId = ensureSubmissionId(draft.submissionId);
+    if (submissionId !== draft.submissionId) await saveReportDraft({ ...draft, submissionId });
+    return { ...draft, submissionId };
   } catch {
     return null;
   }
@@ -75,14 +85,20 @@ export async function clearReportDraft() {
 }
 
 export async function queueReport(payload: ReportDraft): Promise<QueuedReport> {
-  const queue = await readArray<QueuedReport>(QUEUE_KEY);
-  const item: QueuedReport = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, payload, createdAt: new Date().toISOString(), attempts: 0 };
+  const queue = await getQueuedReports();
+  const normalized = { ...payload, submissionId: ensureSubmissionId(payload.submissionId) };
+  const existing = queue.find((item) => item.payload?.submissionId === normalized.submissionId);
+  if (existing) return existing;
+  const item: QueuedReport = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, payload: normalized, createdAt: new Date().toISOString(), attempts: 0 };
   await writeArray(QUEUE_KEY, [item, ...queue]);
   return item;
 }
 
 export async function getQueuedReports() {
-  return readArray<QueuedReport>(QUEUE_KEY);
+  const queue = await readArray<QueuedReport>(QUEUE_KEY);
+  const normalized = queue.map((item) => ({ ...item, payload: { ...item.payload, submissionId: ensureSubmissionId(item.payload?.submissionId) } }));
+  if (JSON.stringify(normalized) !== JSON.stringify(queue)) await writeArray(QUEUE_KEY, normalized);
+  return normalized;
 }
 
 export async function updateQueuedReport(id: string, update: Partial<QueuedReport>) {
