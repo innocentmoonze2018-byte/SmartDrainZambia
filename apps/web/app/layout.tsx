@@ -11,11 +11,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "SmartDrain Zambia", template: "%s | SmartDrain Zambia" },
-  description: "Smarter Drainage. Safer Communities. Resilient Cities. Report, locate and monitor drainage problems in Lusaka and beyond.",
+  description: "The Living City — SmartDrain connects communities, drainage infrastructure and engineering intelligence to build more resilient Zambian cities.",
   keywords: ["SmartDrain Zambia", "drainage", "Lusaka", "civil engineering", "geospatial", "civic technology"],
   openGraph: {
-    title: "SmartDrain Zambia",
-    description: "Building safer communities through smarter drainage.",
+    title: "SmartDrain Zambia — The Living City",
+    description: "Every drop has a path. Every city has a story. Explore the drainage network and report an observation.",
     type: "website",
   },
 };

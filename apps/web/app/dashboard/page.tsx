@@ -101,8 +101,8 @@ export default async function DashboardOverview() {
     <div className="mx-auto max-w-[1400px]">
       <PageHeading
         eyebrow="Operations overview"
-        title="The drainage picture, at a glance."
-        description="Metrics are calculated from records visible to your authorised role. Use the map and incident queue to move from overview to action."
+        title="The living city, in operations."
+        description="A real-record operations view calculated from data visible to your authorised role. Move from the overview to the map and incident queue to take action."
         actions={<><Link href="/dashboard/map" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-light-grey bg-white px-4 py-2 text-sm font-bold text-navy hover:border-teal">Open GIS map</Link><Link href="/dashboard/incidents" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal px-4 py-2 text-sm font-bold text-white hover:bg-[#066b77]">Manage incidents <ArrowRight className="h-4 w-4" /></Link></>}
       />
       <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

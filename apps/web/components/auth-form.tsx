@@ -101,7 +101,7 @@ export function AuthForm() {
         : "Register as a community member to submit and track your own reports.";
   const buttonLabel = loading ? "Please wait…" : isUpdate ? "Update password" : isRecovery ? "Send recovery link" : mode === "login" ? "Log in" : "Create account";
 
-  return <div className="glass-panel mx-auto max-w-md rounded-xl p-7 shadow-sm sm:p-9">
+  return <div className="auth-card glass-panel mx-auto max-w-md rounded-xl p-7 shadow-sm sm:p-9">
     <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#e3f3f3] text-teal"><LockKeyhole className="h-5 w-5" /></div>
     <h2 className="mt-5 font-display text-2xl font-extrabold leading-8 tracking-tight text-navy">{title}</h2>
     <p className="mt-2 text-sm leading-6 text-slate">{description}</p>

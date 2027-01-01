@@ -10,7 +10,7 @@ type ChartProps = {
   emptyDescription?: string;
 };
 
-const colors = ["#087E8B", "#48C6CE", "#F39B35", "#142C3B", "#526675", "#3B9C69", "#A43B32"];
+const colors = ["#087E8B", "#48C6CE", "#F39B35", "#142C3B", "#526675"];
 
 function ChartLegend({ data }: { data: ChartDatum[] }) {
   return (

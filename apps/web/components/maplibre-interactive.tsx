@@ -89,7 +89,10 @@ export function MapLibreInteractive({
                 maxzoom: 19,
               },
             },
-            layers: [{ id: "osm", type: "raster", source: "osm" }],
+            layers: [
+              { id: "smartdrain-background", type: "background", paint: { "background-color": "#F4F7F8" } },
+              { id: "osm", type: "raster", source: "osm" },
+            ],
           },
           center: LUSAKA_CENTER,
           zoom: 11,
@@ -311,7 +314,7 @@ export function MapLibreInteractive({
   }, []);
 
   return <>
-    <div ref={containerRef} className="absolute inset-0" aria-label="Interactive OpenStreetMap drainage map of Lusaka, Zambia" role="region" />
+    <div ref={containerRef} className="h-full w-full" style={{ position: "absolute", inset: 0 }} aria-label="Interactive OpenStreetMap drainage map of Lusaka, Zambia" role="region" />
     {!ready && !error ? <div className="absolute inset-0 flex items-center justify-center bg-off-white px-6 text-center text-sm text-slate">Loading interactive map…</div> : null}
     {tileWarning && ready && !error ? <div role="status" className="pointer-events-none absolute left-4 top-16 z-10 max-w-[calc(100%-2rem)] rounded-lg bg-white/95 px-3 py-2 text-xs font-semibold text-slate shadow-sm">Base tiles unavailable. Markers and manual coordinates still work.</div> : null}
     {error ? <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-off-white px-6 text-center text-sm text-slate"><span>The interactive map could not be loaded.</span><a href="https://www.openstreetmap.org/#map=11/-15.3875/28.2891" target="_blank" rel="noreferrer" className="font-bold text-teal underline">Open OpenStreetMap</a><span>You can still enter coordinates manually.</span></div> : null}

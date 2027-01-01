@@ -52,7 +52,7 @@ export function TrackReport() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="tracking-content mx-auto max-w-3xl">
       <form onSubmit={submit} className="glass-panel rounded-xl p-6 shadow-sm sm:p-8">
         <div className="flex min-w-0 items-start gap-3"><Search className="mt-0.5 h-5 w-5 shrink-0 text-teal" /><h2 className="min-w-0 break-words font-display text-xl font-extrabold leading-7 text-navy">Find your report</h2></div>
         <div className="mt-6 grid gap-4 sm:grid-cols-2"><div><label className="label" htmlFor="reference">Reference number</label><input id="reference" className="field font-mono uppercase" value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} placeholder="SD-XXXXXXXXXX" required /></div><div><label className="label" htmlFor="accessToken">Private access key</label><input id="accessToken" className="field font-mono" type="password" value={accessToken} onChange={(event) => setAccessToken(event.target.value)} placeholder="From your tracking link" required /></div></div>
